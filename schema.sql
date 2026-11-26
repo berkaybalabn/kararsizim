@@ -1,0 +1,263 @@
+-- =====================================================================
+-- Kararsızım — Supabase (PostgreSQL) şeması
+-- Supabase SQL Editor'de bir kez çalıştırılır. Tekrar çalıştırılabilir (idempotent).
+--
+-- Erişim modeli:
+--   * Backend (FastAPI) yalnızca service_role anahtarıyla bağlanır; RLS'yi bypass eder.
+--   * Tüm tablolarda RLS AÇIK ve hiç policy YOK  -> anon/authenticated anahtarlarıyla
+--     PostgREST üzerinden hiçbir satır okunamaz/yazılamaz.
+--   * RPC fonksiyonlarının EXECUTE yetkisi yalnızca service_role'dedir.
+-- =====================================================================
+
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- ---------------------------------------------------------------------
+-- 1. Kullanıcılar
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email VARCHAR(255) NOT NULL UNIQUE,          -- UNIQUE kendi index'ini oluşturur
+    username VARCHAR(30) NOT NULL UNIQUE,        -- UNIQUE kendi index'ini oluşturur
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_users_email_lower CHECK (email = lower(email)),
+    CONSTRAINT chk_users_username_format CHECK (username ~ '^[a-z0-9_]{3,24}$')
+);
+
+-- ---------------------------------------------------------------------
+-- 2. Anketler
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS polls (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    question VARCHAR(280) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_polls_question_len CHECK (char_length(btrim(question)) BETWEEN 5 AND 280)
+);
+
+-- Akış sayfalaması (keyset): created_at DESC, id DESC
+CREATE INDEX IF NOT EXISTS idx_polls_created_at_id ON polls(created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_polls_author_id ON polls(author_id);
+
+-- ---------------------------------------------------------------------
+-- 3. Seçenekler (anket başına 2-5 adet; sayı kuralı create_poll() içinde)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS choices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    poll_id UUID NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    text VARCHAR(100) NOT NULL,
+    position SMALLINT NOT NULL DEFAULT 0,
+    CONSTRAINT chk_choices_text_len CHECK (char_length(btrim(text)) BETWEEN 1 AND 100),
+    CONSTRAINT uq_choices_id_poll UNIQUE (id, poll_id)   -- votes için bileşik FK hedefi
+);
+
+CREATE INDEX IF NOT EXISTS idx_choices_poll_id ON choices(poll_id);
+
+-- ---------------------------------------------------------------------
+-- 4. Oylar (üye veya misafir; anket başına tek oy)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS votes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    poll_id UUID NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    choice_id UUID NOT NULL,
+    user_id UUID NULL REFERENCES users(id) ON DELETE CASCADE,
+    guest_id VARCHAR(64) NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- Seçeneğin gerçekten bu ankete ait olduğunu veritabanı düzeyinde garanti eder
+    CONSTRAINT fk_votes_choice_poll FOREIGN KEY (choice_id, poll_id)
+        REFERENCES choices(id, poll_id) ON DELETE CASCADE,
+    CONSTRAINT chk_voter_identity CHECK (
+        (user_id IS NOT NULL AND guest_id IS NULL) OR
+        (user_id IS NULL AND guest_id IS NOT NULL)
+    )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_votes_poll_user
+    ON votes(poll_id, user_id) WHERE user_id IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_votes_poll_guest
+    ON votes(poll_id, guest_id) WHERE guest_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
+CREATE INDEX IF NOT EXISTS idx_votes_guest_id ON votes(guest_id) WHERE guest_id IS NOT NULL;
+
+-- ---------------------------------------------------------------------
+-- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
+-- ---------------------------------------------------------------------
+ALTER TABLE users   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE polls   ENABLE ROW LEVEL SECURITY;
+ALTER TABLE choices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE votes   ENABLE ROW LEVEL SECURITY;
+
+-- =====================================================================
+-- 6. RPC fonksiyonları (supabase-py: client.rpc("ad", {...}))
+-- =====================================================================
+
+-- 6.1 Anket sonuçları: {poll_id, total_votes, choices:[{id,text,position,votes}]}
+CREATE OR REPLACE FUNCTION get_poll_results(p_poll_id UUID)
+RETURNS JSONB
+LANGUAGE sql STABLE
+SET search_path = public
+AS $$
+    SELECT jsonb_build_object(
+        'poll_id', p_poll_id,
+        'total_votes', (SELECT count(*) FROM votes v WHERE v.poll_id = p_poll_id),
+        'choices', COALESCE((
+            SELECT jsonb_agg(jsonb_build_object(
+                       'id', c.id,
+                       'text', c.text,
+                       'position', c.position,
+                       'votes', (SELECT count(*) FROM votes v WHERE v.choice_id = c.id)
+                   ) ORDER BY c.position)
+            FROM choices c WHERE c.poll_id = p_poll_id
+        ), '[]'::jsonb)
+    );
+$$;
+
+-- 6.2 Ana akış (keyset sayfalama). Yalnızca id + username döner; e-posta ASLA çekilmez.
+--     İlk sayfa için p_before_* NULL; sonraki sayfa için son anketin created_at + id'si.
+--     Giriş yapmış kullanıcı için p_user_id, misafir için p_guest_id verilir.
+CREATE OR REPLACE FUNCTION get_feed(
+    p_limit INT DEFAULT 20,
+    p_before_created_at TIMESTAMPTZ DEFAULT NULL,
+    p_before_id UUID DEFAULT NULL,
+    p_user_id UUID DEFAULT NULL,
+    p_guest_id TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE sql STABLE
+SET search_path = public
+AS $$
+    WITH page AS (
+        SELECT p.id, p.question, p.created_at, p.author_id, u.username
+        FROM polls p
+        JOIN users u ON u.id = p.author_id
+        WHERE p_before_created_at IS NULL
+           OR (p.created_at, p.id) < (p_before_created_at, COALESCE(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid))
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 50)
+    )
+    SELECT COALESCE(jsonb_agg(
+        jsonb_build_object(
+            'id', pg.id,
+            'question', pg.question,
+            'created_at', pg.created_at,
+            'author', jsonb_build_object('id', pg.author_id, 'username', pg.username),
+            'my_choice_id', (
+                SELECT v.choice_id FROM votes v
+                WHERE v.poll_id = pg.id
+                  AND (
+                      (p_user_id IS NOT NULL AND v.user_id = p_user_id)
+                   OR (p_user_id IS NULL AND p_guest_id IS NOT NULL AND v.guest_id = p_guest_id)
+                  )
+                LIMIT 1
+            )
+        ) || (get_poll_results(pg.id) - 'poll_id')
+        ORDER BY pg.created_at DESC, pg.id DESC
+    ), '[]'::jsonb)
+    FROM page pg;
+$$;
+
+-- 6.3 Anket oluşturma (anket + seçenekler tek transaction'da)
+CREATE OR REPLACE FUNCTION create_poll(p_author_id UUID, p_question TEXT, p_choices TEXT[])
+RETURNS UUID
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+    v_poll_id UUID;
+    v_count INT := COALESCE(array_length(p_choices, 1), 0);
+BEGIN
+    IF v_count < 2 OR v_count > 5 THEN
+        RAISE EXCEPTION 'Bir anket 2 ile 5 arasında seçenek içermelidir.' USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO polls (author_id, question)
+    VALUES (p_author_id, btrim(p_question))
+    RETURNING id INTO v_poll_id;
+
+    INSERT INTO choices (poll_id, text, position)
+    SELECT v_poll_id, btrim(t.choice_text), (t.ord - 1)::SMALLINT
+    FROM unnest(p_choices) WITH ORDINALITY AS t(choice_text, ord);
+
+    RETURN v_poll_id;
+END;
+$$;
+
+-- 6.4 Oy verme. Hata kodları:
+--   P0002 -> anket bulunamadı (404)
+--   22023 -> seçenek bu ankete ait değil (400)
+--   23505 -> bu ankete zaten oy verilmiş (409, UNIQUE index'ten gelir)
+CREATE OR REPLACE FUNCTION cast_vote(
+    p_poll_id UUID,
+    p_choice_id UUID,
+    p_user_id UUID DEFAULT NULL,
+    p_guest_id TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM polls WHERE id = p_poll_id) THEN
+        RAISE EXCEPTION 'Anket bulunamadı.' USING ERRCODE = 'P0002';
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM choices WHERE id = p_choice_id AND poll_id = p_poll_id) THEN
+        RAISE EXCEPTION 'Seçenek bu ankete ait değil.' USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO votes (poll_id, choice_id, user_id, guest_id)
+    VALUES (
+        p_poll_id,
+        p_choice_id,
+        p_user_id,
+        CASE WHEN p_user_id IS NULL THEN p_guest_id ELSE NULL END
+    );
+
+    RETURN get_poll_results(p_poll_id);
+END;
+$$;
+
+-- 6.5 Giriş/kayıt anında misafir oylarını hesaba aktarma.
+--     Kullanıcının zaten oy verdiği anketlerdeki misafir oyları silinir (hesaptaki oy kalır),
+--     kalanlar kullanıcıya bağlanır. Aktarılan oy sayısını döner.
+CREATE OR REPLACE FUNCTION merge_guest_votes(p_user_id UUID, p_guest_id TEXT)
+RETURNS INT
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+    v_moved INT;
+BEGIN
+    IF p_user_id IS NULL OR p_guest_id IS NULL THEN
+        RETURN 0;
+    END IF;
+
+    DELETE FROM votes g
+    WHERE g.guest_id = p_guest_id
+      AND EXISTS (SELECT 1 FROM votes u WHERE u.user_id = p_user_id AND u.poll_id = g.poll_id);
+
+    UPDATE votes
+    SET user_id = p_user_id, guest_id = NULL
+    WHERE guest_id = p_guest_id;
+
+    GET DIAGNOSTICS v_moved = ROW_COUNT;
+    RETURN v_moved;
+END;
+$$;
+
+-- ---------------------------------------------------------------------
+-- 7. Fonksiyon yetkileri: yalnızca service_role çalıştırabilir
+-- ---------------------------------------------------------------------
+REVOKE ALL ON FUNCTION get_poll_results(UUID) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION get_feed(INT, TIMESTAMPTZ, UUID, UUID, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION create_poll(UUID, TEXT, TEXT[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION cast_vote(UUID, UUID, UUID, TEXT) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION merge_guest_votes(UUID, TEXT) FROM PUBLIC, anon, authenticated;
+
+GRANT EXECUTE ON FUNCTION get_poll_results(UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION get_feed(INT, TIMESTAMPTZ, UUID, UUID, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION create_poll(UUID, TEXT, TEXT[]) TO service_role;
+GRANT EXECUTE ON FUNCTION cast_vote(UUID, UUID, UUID, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION merge_guest_votes(UUID, TEXT) TO service_role;
