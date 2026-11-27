@@ -1,0 +1,5 @@
+{% if errors %}
+  <div class="banner banner--error" role="alert">
+    {% for message in errors %}<p>{{ message }}</p>{% endfor %}
+  </div>
+{% endif %}

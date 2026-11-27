@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Giriş Yap · Kararsızım{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1 class="card__title">Tekrar hoş geldin</h1>
+  <p class="card__subtitle">Kararsız kaldığın anlar için buradayız.</p>
+
+  {% include "_errors.html" %}
+
+  <form action="/auth/login" method="post" class="form">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <label class="field">
+      <span class="field__label">E-posta</span>
+      <input class="input" type="email" name="email" autocomplete="email" required maxlength="255">
+    </label>
+    <label class="field">
+      <span class="field__label">Parola</span>
+      <input class="input" type="password" name="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit" class="btn btn--primary btn--block">Giriş Yap</button>
+  </form>
+
+  <p class="auth-card__footer">Hesabın yok mu? <a href="/register">Kayıt Ol</a></p>
+</section>
+{% endblock %}

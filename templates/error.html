@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Bir sorun oluştu · Kararsızım{% endblock %}
+{% block content %}
+<section class="card empty-state">
+  <h1 class="card__title">Bir sorun oluştu</h1>
+  <p class="card__subtitle">{{ message }}</p>
+  <a href="/" class="btn btn--secondary">Ana sayfaya dön</a>
+</section>
+{% endblock %}

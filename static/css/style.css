@@ -1,0 +1,302 @@
+/* =====================================================================
+   Kararsızım — "Soft Layered Pastel" tasarım sistemi
+   ===================================================================== */
+
+/* ---------------------------------------------------------- Token'lar */
+:root {
+  /* Katmanlı Arka Planlar */
+  --bg-canvas: #FAF9F6;              /* Ana sayfa zemini: Sıcak kırık beyaz */
+  --bg-surface: #FFFFFF;             /* Anket kartı ana zemini */
+  --bg-surface-subtle: #F5F3FF;      /* İkincil iç yüzeyler (Input ve alt paneller) */
+
+  /* Canlı Pastel Tonlar ve Yüksek Kontrastlı Koyu Metinler (WCAG AA) */
+  --pastel-lavender: #EDE9FE;        /* İkincil butonlar ve rozetler */
+  --pastel-lavender-hover: #DDD6FE;
+  --ink-lavender: #5B21B6;
+
+  --pastel-mint: #D1FAE5;            /* Oy sonuç barı dolgu rengi */
+  --pastel-mint-strong: #A7F3D0;     /* Kullanıcının seçtiği şık vurgusu */
+  --ink-mint: #065F46;
+
+  --pastel-peach: #FFEDD5;           /* Ana CTA ("+ Kararsızım Sor") */
+  --pastel-peach-hover: #FED7AA;
+  --ink-peach: #9A3412;
+
+  --pastel-sky: #E0F2FE;             /* Seçenek hover ve aktif seçim yüzeyi */
+  --pastel-sky-hover: #BAE6FD;
+  --ink-sky: #075985;
+
+  --pastel-rose: #FFE4E6;            /* Hata uyarıları ve silme aksiyonları */
+  --ink-rose: #9F1239;
+
+  /* Tipografi ve Kenarlıklar */
+  --text-primary: #1E1B4B;           /* Yumuşak derin lacivert-antrasit */
+  --text-secondary: #64748B;         /* Zaman damgası ve ikincil bilgiler */
+  --border-pastel: #E9E5F5;          /* İnce pastel çerçeve */
+
+  /* Köşe Yuvarlaklıkları ve Gölgeler */
+  --radius-card: 22px;
+  --radius-option: 14px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 10px 30px -6px rgba(91, 33, 182, 0.06);
+  --shadow-hover: 0 14px 34px -6px rgba(91, 33, 182, 0.11);
+}
+
+/* ---------------------------------------------------------- Temel */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+  min-height: 100vh;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--ink-lavender); font-weight: 600; text-underline-offset: 3px; }
+button, input, textarea { font: inherit; color: inherit; }
+
+:focus-visible { outline: 3px solid var(--ink-lavender); outline-offset: 2px; }
+
+/* ---------------------------------------------------------- Yerleşim */
+.container {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ---------------------------------------------------------- Navbar */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: rgba(250, 249, 246, 0.78);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-pastel);
+}
+
+.navbar__inner {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.logo {
+  color: var(--text-primary);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Marka noktası: şeftali → lavanta geçişli daire vurgusu.
+   Metindeki "." erişilebilirlik ve kopyalama için kalır, görsel olarak daire çizilir. */
+.logo__dot {
+  display: inline-block;
+  width: 0.34em;
+  height: 0.34em;
+  margin-left: 0.08em;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #FB923C, #A78BFA);
+  color: transparent;
+  overflow: hidden;
+  font-size: inherit;
+  line-height: 0;
+}
+
+.navbar__actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+.navbar__user {
+  background: var(--pastel-lavender);
+  color: var(--ink-lavender);
+  border-radius: var(--radius-pill);
+  padding: 5px 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------- Butonlar */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 10px 22px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btn:hover { transform: translateY(-1px); box-shadow: var(--shadow-hover); }
+.btn:active { transform: translateY(0); }
+.btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn--primary { background: var(--pastel-peach); color: var(--ink-peach); }
+.btn--primary:hover { background: var(--pastel-peach-hover); }
+.btn--secondary { background: var(--pastel-lavender); color: var(--ink-lavender); }
+.btn--secondary:hover { background: var(--pastel-lavender-hover); }
+.btn--ghost { background: transparent; color: var(--text-primary); }
+.btn--ghost:hover { background: var(--bg-surface-subtle); box-shadow: none; }
+.btn--danger { background: var(--pastel-rose); color: var(--ink-rose); }
+
+.btn--sm { min-height: 36px; padding: 6px 14px; font-size: 0.875rem; }
+.btn--block { width: 100%; }
+
+/* ---------------------------------------------------------- Kartlar */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-pastel);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 24px;
+}
+
+.card__title { font-size: 1.5rem; line-height: 1.3; letter-spacing: -0.02em; }
+.card__subtitle { color: var(--text-secondary); margin-top: 6px; }
+
+.empty-state { text-align: center; padding: 48px 24px; }
+.empty-state .btn { margin-top: 24px; }
+
+/* ---------------------------------------------------------- Formlar */
+.auth-card { width: 100%; max-width: 420px; margin: 16px auto 0; }
+.auth-card__footer { margin-top: 20px; text-align: center; color: var(--text-secondary); font-size: 0.925rem; }
+
+.form { display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field__label { font-size: 0.9rem; font-weight: 600; }
+.field__hint { color: var(--text-secondary); font-size: 0.8rem; }
+
+.input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  background: var(--bg-surface-subtle);
+  border: 1.5px solid var(--border-pastel);
+  border-radius: var(--radius-option);
+  font-size: 1rem;                  /* 16px: iOS'ta odaklanınca yakınlaştırmayı önler */
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.input:focus { background: var(--bg-surface); border-color: var(--ink-lavender); outline: none; box-shadow: 0 0 0 4px var(--pastel-lavender); }
+textarea.input { resize: vertical; min-height: 96px; }
+
+/* ---------------------------------------------------------- Uyarılar */
+.banner { border-radius: var(--radius-option); padding: 12px 14px; margin-top: 16px; font-size: 0.925rem; font-weight: 500; }
+.banner--error { background: var(--pastel-rose); color: var(--ink-rose); }
+
+.toast-area {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--pastel-lavender);
+  color: var(--ink-lavender);
+  border-radius: var(--radius-option);
+  box-shadow: var(--shadow-hover);
+  padding: 12px 16px;
+  font-weight: 600;
+  pointer-events: auto;
+  animation: rise 0.3s ease both;
+}
+
+.toast--error { background: var(--pastel-rose); color: var(--ink-rose); }
+.toast--success { background: var(--pastel-mint); color: var(--ink-mint); }
+
+/* ---------------------------------------------------------- Anket kartı */
+.poll { transition: box-shadow 0.2s ease; }
+.poll:hover { box-shadow: var(--shadow-hover); }
+.poll__meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-secondary); font-size: 0.85rem; }
+.poll__author { color: var(--ink-lavender); font-weight: 600; }
+.poll__question { font-size: 1.15rem; font-weight: 700; line-height: 1.4; margin-top: 10px; }
+.poll__options { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.poll__total { color: var(--text-secondary); font-size: 0.85rem; margin-top: 14px; }
+
+.option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  overflow: hidden;
+  background: var(--bg-surface);
+  border: 1.5px solid var(--border-pastel);
+  border-radius: var(--radius-option);
+  font-weight: 600;
+  text-align: left;
+}
+
+/* Oylama öncesi: tıklanabilir seçenekler */
+button.option { cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease; }
+button.option:hover { background: var(--pastel-sky); border-color: var(--pastel-sky-hover); color: var(--ink-sky); transform: translateX(4px); }
+button.option:disabled { cursor: wait; opacity: 0.7; transform: none; }
+
+/* Oylama sonrası: yüzdelik dolgu barları */
+.option__bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: var(--pastel-mint);
+  transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.option__text, .option__percent { position: relative; z-index: 1; }
+.option__percent { color: var(--ink-mint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.option--selected { border-color: var(--pastel-mint-strong); color: var(--ink-mint); }
+.option--selected .option__bar { background: var(--pastel-mint-strong); }
+
+/* ---------------------------------------------------------- Animasyon */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card { animation: rise 0.35s ease both; }
+
+/* ---------------------------------------------------------- Mobil */
+@media (max-width: 480px) {
+  .card { padding: 20px; }
+  .navbar__inner { gap: 8px; }
+  .navbar__actions { gap: 4px; }
+  .logo { font-size: 1.15rem; }
+  .btn--sm { padding: 6px 10px; font-size: 0.825rem; }
+  .navbar__user { max-width: 90px; padding: 5px 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
