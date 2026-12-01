@@ -12,13 +12,15 @@ from supabase import Client
 
 from app.config import BASE_DIR, get_settings
 from app.dependencies import get_current_user, get_db, get_guest_id
-from app.schemas import CurrentUser
-from app.security import safe_next
+from app.schemas import CurrentUser, percentage
+from app.security import new_guest_id, safe_next, set_guest_cookie
 from app.timefmt import time_ago
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.filters["time_ago"] = time_ago
+# Yüzde etiketi: yarım yukarı yuvarlanır (voting.js'teki Math.round ile aynı).
+templates.env.filters["whole_percent"] = lambda value: int(value + 0.5)
 
 
 def render(
@@ -62,6 +64,9 @@ def load_feed(
         .data
     )
     polls = rows[:page_size]
+    for poll in polls:
+        for choice in poll["choices"]:
+            choice["percentage"] = percentage(choice["votes"], poll["total_votes"])
     next_url = None
     if len(rows) > page_size:
         last = polls[-1]
@@ -76,7 +81,11 @@ def index(
     guest_id: str | None = Depends(get_guest_id),
     db: Client = Depends(get_db),
 ):
-    return render(request, "index.html", user, **load_feed(db, user, guest_id))
+    response = render(request, "index.html", user, **load_feed(db, user, guest_id))
+    if user is None and guest_id is None:
+        # İlk ziyarette atanır; böylece ilk oylar aynı misafir kimliğiyle kaydedilir.
+        set_guest_cookie(response, new_guest_id())
+    return response
 
 
 @router.get("/feed")

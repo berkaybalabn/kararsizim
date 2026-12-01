@@ -55,6 +55,9 @@ CREATE INDEX IF NOT EXISTS idx_choices_poll_id ON choices(poll_id);
 
 -- ---------------------------------------------------------------------
 -- 4. Oylar (üye veya misafir; anket başına tek oy)
+--    user_id : oyun sahibi hesap (misafir oyunda NULL)
+--    guest_id: oyun verildiği tarayıcı (üye oylarında da saklanır; çıkış yapıp
+--              aynı tarayıcıdan misafir olarak tekrar oy vermeyi engeller)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS votes (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -65,18 +68,21 @@ CREATE TABLE IF NOT EXISTS votes (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     -- Seçeneğin gerçekten bu ankete ait olduğunu veritabanı düzeyinde garanti eder
     CONSTRAINT fk_votes_choice_poll FOREIGN KEY (choice_id, poll_id)
-        REFERENCES choices(id, poll_id) ON DELETE CASCADE,
-    CONSTRAINT chk_voter_identity CHECK (
-        (user_id IS NOT NULL AND guest_id IS NULL) OR
-        (user_id IS NULL AND guest_id IS NOT NULL)
-    )
+        REFERENCES choices(id, poll_id) ON DELETE CASCADE
 );
+
+-- Kısıt ve misafir index'i ayrı tanımlanır: eski şemalı veritabanı da güncellenir.
+ALTER TABLE votes DROP CONSTRAINT IF EXISTS chk_voter_identity;
+ALTER TABLE votes ADD CONSTRAINT chk_voter_identity
+    CHECK (user_id IS NOT NULL OR guest_id IS NOT NULL);
+DROP INDEX IF EXISTS uq_votes_poll_guest;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_votes_poll_user
     ON votes(poll_id, user_id) WHERE user_id IS NOT NULL;
 
+-- Yalnızca misafir oyları: aynı tarayıcıdan farklı hesaplar oy verebilir.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_votes_poll_guest
-    ON votes(poll_id, guest_id) WHERE guest_id IS NOT NULL;
+    ON votes(poll_id, guest_id) WHERE user_id IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
 CREATE INDEX IF NOT EXISTS idx_votes_guest_id ON votes(guest_id) WHERE guest_id IS NOT NULL;
@@ -117,6 +123,9 @@ $$;
 -- 6.2 Ana akış (keyset sayfalama). Yalnızca id + username döner; e-posta ASLA çekilmez.
 --     İlk sayfa için p_before_* NULL; sonraki sayfa için son anketin created_at + id'si.
 --     Giriş yapmış kullanıcı için p_user_id, misafir için p_guest_id verilir.
+--     has_voted: kart sonuç modunda gösterilsin mi.
+--     my_choice_id: işaretlenecek seçenek. Misafire, bu tarayıcıdan bir HESAPLA
+--     verilmiş oyun seçimi gösterilmez (ortak bilgisayar gizliliği).
 CREATE OR REPLACE FUNCTION get_feed(
     p_limit INT DEFAULT 20,
     p_before_created_at TIMESTAMPTZ DEFAULT NULL,
@@ -143,12 +152,20 @@ AS $$
             'question', pg.question,
             'created_at', pg.created_at,
             'author', jsonb_build_object('id', pg.author_id, 'username', pg.username),
+            'has_voted', EXISTS (
+                SELECT 1 FROM votes v
+                WHERE v.poll_id = pg.id
+                  AND (
+                      (p_user_id IS NOT NULL AND v.user_id = p_user_id)
+                   OR (p_user_id IS NULL AND v.guest_id = p_guest_id)
+                  )
+            ),
             'my_choice_id', (
                 SELECT v.choice_id FROM votes v
                 WHERE v.poll_id = pg.id
                   AND (
                       (p_user_id IS NOT NULL AND v.user_id = p_user_id)
-                   OR (p_user_id IS NULL AND p_guest_id IS NOT NULL AND v.guest_id = p_guest_id)
+                   OR (p_user_id IS NULL AND v.user_id IS NULL AND v.guest_id = p_guest_id)
                   )
                 LIMIT 1
             )
@@ -207,21 +224,25 @@ BEGIN
         RAISE EXCEPTION 'Seçenek bu ankete ait değil.' USING ERRCODE = '22023';
     END IF;
 
+    -- Misafir: bu tarayıcıdan ankete (üye olarak bile) oy verilmişse reddet.
+    -- Eş zamanlı iki misafir oyunu ayrıca uq_votes_poll_guest engeller.
+    IF p_user_id IS NULL AND EXISTS (
+        SELECT 1 FROM votes WHERE poll_id = p_poll_id AND guest_id = p_guest_id
+    ) THEN
+        RAISE EXCEPTION 'Bu ankete zaten oy verdiniz.' USING ERRCODE = '23505';
+    END IF;
+
     INSERT INTO votes (poll_id, choice_id, user_id, guest_id)
-    VALUES (
-        p_poll_id,
-        p_choice_id,
-        p_user_id,
-        CASE WHEN p_user_id IS NULL THEN p_guest_id ELSE NULL END
-    );
+    VALUES (p_poll_id, p_choice_id, p_user_id, p_guest_id);
 
     RETURN get_poll_results(p_poll_id);
 END;
 $$;
 
 -- 6.5 Giriş/kayıt anında misafir oylarını hesaba aktarma.
---     Kullanıcının zaten oy verdiği anketlerdeki misafir oyları silinir (hesaptaki oy kalır),
---     kalanlar kullanıcıya bağlanır. Aktarılan oy sayısını döner.
+--     Kullanıcının zaten oy verdiği anketlerde hesaptaki oy kalır (tarayıcı kimliği
+--     ona yazılır), misafir oyu silinir. Kalan misafir oyları hesaba bağlanır;
+--     guest_id korunur. Aktarılan oy sayısını döner.
 CREATE OR REPLACE FUNCTION merge_guest_votes(p_user_id UUID, p_guest_id TEXT)
 RETURNS INT
 LANGUAGE plpgsql
@@ -234,13 +255,19 @@ BEGIN
         RETURN 0;
     END IF;
 
+    UPDATE votes u
+    SET guest_id = p_guest_id
+    FROM votes g
+    WHERE g.user_id IS NULL AND g.guest_id = p_guest_id
+      AND u.user_id = p_user_id AND u.poll_id = g.poll_id;
+
     DELETE FROM votes g
-    WHERE g.guest_id = p_guest_id
+    WHERE g.user_id IS NULL AND g.guest_id = p_guest_id
       AND EXISTS (SELECT 1 FROM votes u WHERE u.user_id = p_user_id AND u.poll_id = g.poll_id);
 
     UPDATE votes
-    SET user_id = p_user_id, guest_id = NULL
-    WHERE guest_id = p_guest_id;
+    SET user_id = p_user_id
+    WHERE user_id IS NULL AND guest_id = p_guest_id;
 
     GET DIAGNOSTICS v_moved = ROW_COUNT;
     RETURN v_moved;

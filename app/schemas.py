@@ -4,6 +4,8 @@ Gizlilik kuralı: istemciye dönen hiçbir modelde `email` alanı bulunmaz.
 """
 
 import re
+from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, EmailStr, field_validator
 from pydantic_core import PydanticCustomError
@@ -80,3 +82,46 @@ class PollCreate(BaseModel):
         if any(len(choice) > CHOICE_MAX for choice in filled):
             raise PydanticCustomError("choices", "Her seçenek en fazla 100 karakter olabilir.")
         return filled
+
+
+# ---------------------------------------------------------------- Oylama
+def percentage(votes: int, total: int) -> float:
+    return round(votes * 100 / total, 1) if total else 0.0
+
+
+class VoteRequest(BaseModel):
+    choice_id: UUID
+
+
+class ChoiceResult(BaseModel):
+    id: str
+    text: str
+    votes: int
+    percentage: float
+
+
+class VoteResponse(BaseModel):
+    status: Literal["success"] = "success"
+    poll_id: str
+    selected_choice_id: str
+    total_votes: int
+    choices: list[ChoiceResult]
+
+    @classmethod
+    def from_results(cls, results: dict, selected_choice_id: str) -> "VoteResponse":
+        """`get_poll_results` çıktısından yanıt üretir."""
+        total = results["total_votes"]
+        return cls(
+            poll_id=results["poll_id"],
+            selected_choice_id=selected_choice_id,
+            total_votes=total,
+            choices=[
+                ChoiceResult(
+                    id=choice["id"],
+                    text=choice["text"],
+                    votes=choice["votes"],
+                    percentage=percentage(choice["votes"], total),
+                )
+                for choice in results["choices"]
+            ],
+        )

@@ -68,6 +68,7 @@ class FakeDB:
         self.users: list[dict] = []
         self.rpc_calls: list[tuple[str, dict]] = []
         self.polls: list[dict] = []
+        self.votes: list[dict] = []  # {poll_id, choice_id, user_id, guest_id}
 
     def table(self, name):
         assert name == "users"
@@ -75,7 +76,7 @@ class FakeDB:
 
     def rpc(self, name, params):
         self.rpc_calls.append((name, params))
-        handler = getattr(self, f"_rpc_{name}", None)
+        handler = getattr(self, f"_rpc_{name}", None)  # merge_guest_votes: yalnızca kayıt
         return _Rpc(handler(params) if handler else 0)
 
     def add_poll(self, username, question, choices, created_at=None):
@@ -111,7 +112,53 @@ class FakeDB:
                 params["p_before_id"],
             )
             rows = [p for p in rows if key(p) < cursor]
-        return rows[: params["p_limit"]]
+        user_id, guest_id = params["p_user_id"], params["p_guest_id"]
+        feed = []
+        for p in rows[: params["p_limit"]]:
+            votes = self._votes_of(p["id"])
+            if user_id:
+                mine = seen = [v for v in votes if v["user_id"] == user_id]
+            else:
+                seen = [v for v in votes if guest_id and v["guest_id"] == guest_id]
+                mine = [v for v in seen if v["user_id"] is None]
+            feed.append({
+                **self._results(p), "id": p["id"], "question": p["question"],
+                "created_at": p["created_at"], "author": p["author"],
+                "has_voted": bool(seen),
+                "my_choice_id": mine[0]["choice_id"] if mine else None,
+            })
+        return feed
+
+    def _votes_of(self, poll_id):
+        return [v for v in self.votes if v["poll_id"] == poll_id]
+
+    def _results(self, poll):
+        """get_poll_results() taklidi."""
+        counts = [v["choice_id"] for v in self._votes_of(poll["id"])]
+        return {
+            "poll_id": poll["id"],
+            "total_votes": len(counts),
+            "choices": [{**c, "votes": counts.count(c["id"])} for c in poll["choices"]],
+        }
+
+    def _rpc_cast_vote(self, params):
+        def fail(code):
+            raise APIError({"code": code, "message": "x"})
+
+        poll = next((p for p in self.polls if p["id"] == params["p_poll_id"]), None)
+        if poll is None:
+            fail("P0002")
+        if params["p_choice_id"] not in [c["id"] for c in poll["choices"]]:
+            fail("22023")
+        user_id, guest_id = params["p_user_id"], params["p_guest_id"]
+        column, voter = ("user_id", user_id) if user_id else ("guest_id", guest_id)
+        if any(v[column] == voter for v in self._votes_of(poll["id"])):
+            fail("23505")
+        self.votes.append({
+            "poll_id": poll["id"], "choice_id": params["p_choice_id"],
+            "user_id": user_id, "guest_id": guest_id,
+        })
+        return self._results(poll)
 
 
 @pytest.fixture

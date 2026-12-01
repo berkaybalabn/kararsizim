@@ -274,7 +274,21 @@ button.option:disabled { cursor: wait; opacity: 0.7; transform: none; }
   transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.option__text, .option__percent { position: relative; z-index: 1; }
+.option__text, .option__value { position: relative; z-index: 1; }
+.option__text { min-width: 0; }
+.option__value { display: flex; align-items: center; gap: 8px; }
+.option__check {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  color: var(--ink-mint);
+  font-size: 0.8rem;
+}
+.option--loading { border-color: var(--pastel-sky-hover); background: var(--pastel-sky); }
+.poll__options:focus { outline: none; }
 .option__percent { color: var(--ink-mint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .option--selected { border-color: var(--pastel-mint-strong); color: var(--ink-mint); }
 .option--selected .option__bar { background: var(--pastel-mint-strong); }

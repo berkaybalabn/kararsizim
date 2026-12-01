@@ -1,12 +1,15 @@
-"""Anket oluşturma uçları."""
+"""Anket oluşturma ve oylama uçları."""
 
-from fastapi import APIRouter, Depends, Form, Request, status
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
+from postgrest.exceptions import APIError
 from pydantic import ValidationError
 from supabase import Client
 
-from app.dependencies import get_current_user, get_db
+from app.dependencies import get_current_user, get_db, get_or_create_guest_id
 from app.routers.pages import redirect, render
-from app.schemas import CurrentUser, PollCreate
+from app.schemas import CurrentUser, PollCreate, VoteRequest, VoteResponse
 
 router = APIRouter(tags=["polls"])
 
@@ -40,3 +43,46 @@ def create_poll(
         {"p_author_id": user.id, "p_question": data.question, "p_choices": data.choices},
     ).execute()
     return redirect("/")
+
+
+# cast_vote() fonksiyonunun / veritabanı kısıtlarının hata kodları
+_VOTE_ERRORS = {
+    "P0002": (status.HTTP_404_NOT_FOUND, "Anket bulunamadı."),
+    "22023": (status.HTTP_400_BAD_REQUEST, "Seçenek bu ankete ait değil."),
+    "23505": (status.HTTP_409_CONFLICT, "Bu ankete zaten oy verdiniz."),
+    # Oturum geçerli görünse de hesap artık yoksa (user_id yabancı anahtarı)
+    "23503": (status.HTTP_401_UNAUTHORIZED, "Oturumun geçersiz. Lütfen yeniden giriş yap."),
+}
+
+
+@router.post("/api/polls/{poll_id}/vote", response_model=VoteResponse)
+def vote(
+    poll_id: UUID,
+    payload: VoteRequest,
+    request: Request,
+    response: Response,
+    user: CurrentUser | None = Depends(get_current_user),
+    db: Client = Depends(get_db),
+):
+    # Tarayıcı kimliği üye oylarında da saklanır (çıkış sonrası tekrar oyu engeller).
+    guest_id = get_or_create_guest_id(request, response)
+    try:
+        results = (
+            db.rpc(
+                "cast_vote",
+                {
+                    "p_poll_id": str(poll_id),
+                    "p_choice_id": str(payload.choice_id),
+                    "p_user_id": user.id if user else None,
+                    "p_guest_id": guest_id,
+                },
+            )
+            .execute()
+            .data
+        )
+    except APIError as error:
+        if error.code not in _VOTE_ERRORS:
+            raise
+        status_code, detail = _VOTE_ERRORS[error.code]
+        raise HTTPException(status_code=status_code, detail=detail) from None
+    return VoteResponse.from_results(results, str(payload.choice_id))

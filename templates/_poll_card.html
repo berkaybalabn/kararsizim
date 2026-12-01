@@ -1,16 +1,30 @@
+{# İki durumlu anket kartı. Sonuç modu işaretlemesi static/js/voting.js ile aynı tutulmalıdır. #}
 {% macro poll_card(poll) %}
-<article class="card poll" data-poll-id="{{ poll.id }}">
+{% set voted = poll.has_voted %}
+<article class="card poll{% if voted %} poll--voted{% endif %}" data-poll-id="{{ poll.id }}">
   <header class="poll__meta">
     <span class="poll__author">@{{ poll.author.username }}</span>
     <time datetime="{{ poll.created_at }}">{{ poll.created_at | time_ago }}</time>
   </header>
   <h2 class="poll__question">{{ poll.question }}</h2>
-  <ul class="poll__options">
+  <ul class="poll__options" tabindex="-1">
     {% for choice in poll.choices %}
       <li>
-        <button type="button" class="option" data-choice-id="{{ choice.id }}">
-          <span class="option__text">{{ choice.text }}</span>
-        </button>
+        {% if voted %}
+          {% set selected = choice.id == poll.my_choice_id %}
+          <div class="option option--result{% if selected %} option--selected{% endif %}">
+            <span class="option__bar" style="width: {{ choice.percentage }}%"></span>
+            <span class="option__text">{{ choice.text }}</span>
+            <span class="option__value">
+              {% if selected %}<span class="option__check" aria-hidden="true">✓</span><span class="visually-hidden">Senin oyun</span>{% endif %}
+              <span class="option__percent">%{{ choice.percentage | whole_percent }}</span>
+            </span>
+          </div>
+        {% else %}
+          <button type="button" class="option" data-choice-id="{{ choice.id }}">
+            <span class="option__text">{{ choice.text }}</span>
+          </button>
+        {% endif %}
       </li>
     {% endfor %}
   </ul>
