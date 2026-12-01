@@ -1,0 +1,19 @@
+{% macro poll_card(poll) %}
+<article class="card poll" data-poll-id="{{ poll.id }}">
+  <header class="poll__meta">
+    <span class="poll__author">@{{ poll.author.username }}</span>
+    <time datetime="{{ poll.created_at }}">{{ poll.created_at | time_ago }}</time>
+  </header>
+  <h2 class="poll__question">{{ poll.question }}</h2>
+  <ul class="poll__options">
+    {% for choice in poll.choices %}
+      <li>
+        <button type="button" class="option" data-choice-id="{{ choice.id }}">
+          <span class="option__text">{{ choice.text }}</span>
+        </button>
+      </li>
+    {% endfor %}
+  </ul>
+  <p class="poll__total">{{ poll.total_votes }} oy</p>
+</article>
+{% endmacro %}

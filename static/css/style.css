@@ -279,6 +279,40 @@ button.option:disabled { cursor: wait; opacity: 0.7; transform: none; }
 .option--selected { border-color: var(--pastel-mint-strong); color: var(--ink-mint); }
 .option--selected .option__bar { background: var(--pastel-mint-strong); }
 
+/* ---------------------------------------------------------- Anket formu */
+.field__hint--end { align-self: flex-end; font-variant-numeric: tabular-nums; }
+.choices { border: 0; min-width: 0; }
+.choices legend { margin-bottom: 6px; }
+.choices__list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.choice-row { display: flex; align-items: center; gap: 8px; }
+.choice-row .input { flex: 1; min-width: 0; }
+.choice-row__remove {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--pastel-rose);
+  color: var(--ink-rose);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.choice-row__remove:disabled { opacity: 0.35; cursor: not-allowed; }
+.choices__add { align-self: flex-start; margin-top: 4px; }
+
+/* ---------------------------------------------------------- Akış */
+.load-more { align-self: center; }
+.empty-state__emoji { font-size: 2.5rem; margin-bottom: 8px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---------------------------------------------------------- Animasyon */
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }

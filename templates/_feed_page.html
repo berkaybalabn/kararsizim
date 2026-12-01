@@ -1,0 +1,7 @@
+{% from "_poll_card.html" import poll_card %}
+{% for poll in polls %}
+  {{ poll_card(poll) }}
+{% endfor %}
+{% if next_url %}
+  <button type="button" class="btn btn--secondary load-more" data-load-more="{{ next_url }}">Daha fazla göster</button>
+{% endif %}

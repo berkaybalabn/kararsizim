@@ -1,18 +1,24 @@
 """HTML sayfa rotaları."""
 
-from urllib.parse import quote
+from datetime import datetime
+from urllib.parse import quote, urlencode
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
-from app.config import BASE_DIR
-from app.dependencies import get_current_user
+from supabase import Client
+
+from app.config import BASE_DIR, get_settings
+from app.dependencies import get_current_user, get_db, get_guest_id
 from app.schemas import CurrentUser
 from app.security import safe_next
+from app.timefmt import time_ago
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.filters["time_ago"] = time_ago
 
 
 def render(
@@ -31,9 +37,61 @@ def redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=status.HTTP_303_SEE_OTHER)
 
 
+def load_feed(
+    db: Client,
+    user: CurrentUser | None,
+    guest_id: str | None,
+    before: datetime | None = None,
+    before_id: UUID | None = None,
+) -> dict:
+    """Bir akış sayfası ve varsa sonraki sayfanın adresini döner."""
+    page_size = get_settings().feed_page_size
+    rows = (
+        db.rpc(
+            "get_feed",
+            {
+                # Bir fazlası istenir: sonraki sayfa olup olmadığı ek sorgusuz anlaşılır.
+                "p_limit": page_size + 1,
+                "p_before_created_at": before.isoformat() if before else None,
+                "p_before_id": str(before_id) if before_id else None,
+                "p_user_id": user.id if user else None,
+                "p_guest_id": None if user else guest_id,
+            },
+        )
+        .execute()
+        .data
+    )
+    polls = rows[:page_size]
+    next_url = None
+    if len(rows) > page_size:
+        last = polls[-1]
+        next_url = "/feed?" + urlencode({"before": last["created_at"], "before_id": last["id"]})
+    return {"polls": polls, "next_url": next_url}
+
+
 @router.get("/")
-def index(request: Request, user: CurrentUser | None = Depends(get_current_user)):
-    return render(request, "index.html", user)
+def index(
+    request: Request,
+    user: CurrentUser | None = Depends(get_current_user),
+    guest_id: str | None = Depends(get_guest_id),
+    db: Client = Depends(get_db),
+):
+    return render(request, "index.html", user, **load_feed(db, user, guest_id))
+
+
+@router.get("/feed")
+def feed_fragment(
+    request: Request,
+    before: datetime,
+    before_id: UUID,
+    user: CurrentUser | None = Depends(get_current_user),
+    guest_id: str | None = Depends(get_guest_id),
+    db: Client = Depends(get_db),
+):
+    """"Daha fazla göster" için HTML parçası döner."""
+    return render(
+        request, "_feed_page.html", user, **load_feed(db, user, guest_id, before, before_id)
+    )
 
 
 @router.get("/register")

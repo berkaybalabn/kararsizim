@@ -1,5 +1,6 @@
 import os
 import uuid
+from datetime import datetime, timedelta, timezone
 
 # Testler gerçek .env değerlerine bağlı olmasın (ortam değişkenleri .env'i ezer).
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-only-for-pytest-0123456789"
@@ -53,8 +54,11 @@ class _UsersQuery:
 
 
 class _Rpc:
+    def __init__(self, data):
+        self.data = data
+
     def execute(self):
-        return _Result(0)
+        return _Result(self.data)
 
 
 class FakeDB:
@@ -63,6 +67,7 @@ class FakeDB:
     def __init__(self):
         self.users: list[dict] = []
         self.rpc_calls: list[tuple[str, dict]] = []
+        self.polls: list[dict] = []
 
     def table(self, name):
         assert name == "users"
@@ -70,7 +75,43 @@ class FakeDB:
 
     def rpc(self, name, params):
         self.rpc_calls.append((name, params))
-        return _Rpc()
+        handler = getattr(self, f"_rpc_{name}", None)
+        return _Rpc(handler(params) if handler else 0)
+
+    def add_poll(self, username, question, choices, created_at=None):
+        # Varsayılan zaman damgaları artan sırada: sonradan eklenen daha yeni.
+        created_at = created_at or (
+            datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(minutes=len(self.polls))
+        )
+        poll = {
+            "id": str(uuid.uuid4()),
+            "question": question,
+            "created_at": created_at.isoformat(),
+            "author": {"id": str(uuid.uuid4()), "username": username},
+            "my_choice_id": None,
+            "total_votes": 0,
+            "choices": [
+                {"id": str(uuid.uuid4()), "text": text, "position": i, "votes": 0}
+                for i, text in enumerate(choices)
+            ],
+        }
+        self.polls.append(poll)
+        return poll
+
+    def _rpc_create_poll(self, params):
+        author = next(u for u in self.users if u["id"] == params["p_author_id"])
+        return self.add_poll(author["username"], params["p_question"], params["p_choices"])["id"]
+
+    def _rpc_get_feed(self, params):
+        key = lambda p: (datetime.fromisoformat(p["created_at"]), p["id"])
+        rows = sorted(self.polls, key=key, reverse=True)
+        if params["p_before_created_at"]:
+            cursor = (
+                datetime.fromisoformat(params["p_before_created_at"]),
+                params["p_before_id"],
+            )
+            rows = [p for p in rows if key(p) < cursor]
+        return rows[: params["p_limit"]]
 
 
 @pytest.fixture

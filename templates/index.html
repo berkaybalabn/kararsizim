@@ -1,9 +1,14 @@
 {% extends "base.html" %}
 {% block content %}
-{# Faz 3'te anket akışı ile değiştirilecek. #}
-<section class="card empty-state">
-  <h1 class="card__title">Kararsız mı kaldın?</h1>
-  <p class="card__subtitle">Anket akışı çok yakında burada olacak.</p>
-  <a href="/create" class="btn btn--primary">+ Kararsızım Sor</a>
-</section>
+{% if polls %}
+  <h1 class="visually-hidden">Anket akışı</h1>
+  {% include "_feed_page.html" %}
+{% else %}
+  <section class="card empty-state">
+    <p class="empty-state__emoji" aria-hidden="true">🤔</p>
+    <h1 class="card__title">Burası henüz sessiz</h1>
+    <p class="card__subtitle">İlk kararsızlığı sen paylaş, topluluk yardıma gelsin.</p>
+    <a href="/create" class="btn btn--primary">+ Kararsızım Sor</a>
+  </section>
+{% endif %}
 {% endblock %}

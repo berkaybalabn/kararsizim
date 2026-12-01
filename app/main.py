@@ -8,7 +8,7 @@ from postgrest.exceptions import APIError
 
 from app.config import BASE_DIR
 from app.database import DatabaseNotConfigured
-from app.routers import auth, pages
+from app.routers import auth, pages, polls
 from app.security import SecurityNotConfigured
 
 logger = logging.getLogger(__name__)
@@ -18,6 +18,7 @@ app = FastAPI(title="Kararsızım")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(pages.router)
 app.include_router(auth.router)
+app.include_router(polls.router)
 
 
 @app.exception_handler(DatabaseNotConfigured)

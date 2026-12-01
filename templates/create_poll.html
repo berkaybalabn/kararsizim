@@ -1,9 +1,49 @@
 {% extends "base.html" %}
 {% block title %}Yeni Anket · Kararsızım{% endblock %}
+
+{% macro choice_row(value, number, removable) %}
+<li class="choice-row">
+  <input class="input" type="text" name="choices" value="{{ value }}" maxlength="100" autocomplete="off"
+         placeholder="{{ number }}. seçenek" aria-label="{{ number }}. seçenek" {% if number <= 2 %}required{% endif %}>
+  <button type="button" class="choice-row__remove" aria-label="{{ number }}. seçeneği sil"
+          {% if not removable %}disabled{% endif %}>×</button>
+</li>
+{% endmacro %}
+
 {% block content %}
-{# Faz 3'te dinamik anket formu ile değiştirilecek. #}
-<section class="card empty-state">
+{% set values = choices or [] %}
+{% set row_count = [values | length, 2] | max %}
+<section class="card">
   <h1 class="card__title">Kararsızım Sor</h1>
-  <p class="card__subtitle">Anket oluşturma formu çok yakında burada olacak.</p>
+  <p class="card__subtitle">Sorunu yaz, 2 ile 5 arasında seçenek ekle.</p>
+
+  {% include "_errors.html" %}
+
+  <form action="/polls/create" method="post" class="form" id="poll-form">
+    <label class="field">
+      <span class="field__label">Sorun</span>
+      <textarea class="input" name="question" required minlength="5" maxlength="280"
+                placeholder="Bugün sinemaya mı gitsem, restorana mı?">{{ question or '' }}</textarea>
+      <span class="field__hint field__hint--end" id="question-count" aria-live="polite"></span>
+    </label>
+
+    <fieldset class="field choices">
+      <legend class="field__label">Seçenekler</legend>
+      <ol class="choices__list" id="choice-list">
+        {% for i in range(row_count) %}
+          {{ choice_row(values[i] if i < values | length else '', i + 1, row_count > 2) }}
+        {% endfor %}
+      </ol>
+      <button type="button" class="btn btn--secondary btn--sm choices__add" id="add-choice">Seçenek Ekle (+)</button>
+    </fieldset>
+
+    <button type="submit" class="btn btn--primary btn--block">Anketi Paylaş</button>
+  </form>
+
+  <template id="choice-template">{{ choice_row('', 3, true) }}</template>
 </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/create_poll.js" defer></script>
 {% endblock %}
