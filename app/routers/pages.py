@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 
 from supabase import Client
 
+from app.assets import static_url
 from app.config import BASE_DIR, get_settings
 from app.dependencies import get_current_user, get_db, get_guest_id
 from app.schemas import CurrentUser, percentage
@@ -18,6 +19,7 @@ from app.timefmt import time_ago
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.globals["static_url"] = static_url
 templates.env.filters["time_ago"] = time_ago
 # Yüzde etiketi: yarım yukarı yuvarlanır (voting.js'teki Math.round ile aynı).
 templates.env.filters["whole_percent"] = lambda value: int(value + 0.5)

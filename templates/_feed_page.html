@@ -1,6 +1,6 @@
 {% from "_poll_card.html" import poll_card %}
 {% for poll in polls %}
-  {{ poll_card(poll) }}
+  {{ poll_card(poll, current_user is not none and current_user.id == poll.author.id) }}
 {% endfor %}
 {% if next_url %}
   <button type="button" class="btn btn--secondary load-more" data-load-more="{{ next_url }}">Daha fazla göster</button>

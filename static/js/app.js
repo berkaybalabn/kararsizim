@@ -14,6 +14,95 @@
 
   window.Kararsizim = { showToast };
 
+  // ---------------------------------------------------------- Türkçe form uyarıları
+  function warningFor(field) {
+    const label = field.closest(".field")?.querySelector(".field__label")?.textContent.trim();
+    const name = field.name === "choices" ? field.getAttribute("aria-label") : label || "Bu alan";
+    const { validity } = field;
+    if (validity.valueMissing) return `${name} boş bırakılamaz.`;
+    if (validity.typeMismatch) return "Geçerli bir e-posta adresi girin.";
+    if (validity.tooShort) return `${name} en az ${field.minLength} karakter olmalı.`;
+    if (validity.patternMismatch) return field.title;
+    return `${name} geçerli değil.`;
+  }
+
+  // Tarayıcının kendi (dili değişken) balonu yerine ilk hatalı alan için toast gösterilir.
+  let warned = false;
+  document.addEventListener(
+    "invalid",
+    (event) => {
+      event.preventDefault();
+      if (warned) return;
+      warned = true;
+      setTimeout(() => (warned = false), 0);
+      event.target.focus();
+      showToast(warningFor(event.target), "error");
+    },
+    true // "invalid" olayı yukarı kabarmaz.
+  );
+
+  // ---------------------------------------------------------- Çift gönderimi önleme
+  document.addEventListener("submit", (event) => {
+    const form = event.target.closest("form[data-loading]");
+    if (!form) return;
+    const button = form.querySelector("button[type=submit]");
+    if (button.disabled) {
+      event.preventDefault();
+      return;
+    }
+    button.dataset.label = button.textContent;
+    button.textContent = form.dataset.loading;
+    button.disabled = true;
+  });
+
+  // Geri tuşuyla önbellekten dönülen sayfada buton kilitli kalmasın.
+  window.addEventListener("pageshow", () => {
+    document.querySelectorAll("button[data-label]").forEach((button) => {
+      button.textContent = button.dataset.label;
+      button.disabled = false;
+    });
+  });
+
+  // ---------------------------------------------------------- Anket silme
+  const dialog = document.getElementById("delete-dialog");
+  let pendingDelete = null;
+
+  async function deletePoll(card) {
+    const button = card.querySelector("[data-delete-poll]");
+    button.disabled = true;
+    button.textContent = "Siliniyor…";
+    try {
+      const response = await fetch(`/api/polls/${encodeURIComponent(card.dataset.pollId)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok && response.status !== 404) {
+        const body = await response.json();
+        throw new Error(body.detail);
+      }
+      card.remove();
+      showToast("Anket silindi.", "success");
+      // Ekranda anket kalmadıysa boş durumu veya sonraki sayfayı sunucudan al.
+      if (!document.querySelector(".poll")) setTimeout(() => window.location.reload(), 800);
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Sil";
+      showToast(error.message || "Anket silinemedi. Tekrar dene.", "error");
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-delete-poll]");
+    if (!button || !dialog) return;
+    pendingDelete = button.closest(".poll");
+    dialog.returnValue = "";
+    dialog.showModal();
+  });
+
+  dialog?.addEventListener("close", () => {
+    if (dialog.returnValue === "confirm" && pendingDelete) deletePoll(pendingDelete);
+    pendingDelete = null;
+  });
+
   // Olay devri: sonradan eklenen butonlar için de çalışır.
   document.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-load-more]");

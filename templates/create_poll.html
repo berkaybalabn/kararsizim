@@ -19,7 +19,7 @@
 
   {% include "_errors.html" %}
 
-  <form action="/polls/create" method="post" class="form" id="poll-form">
+  <form action="/polls/create" method="post" class="form" id="poll-form" data-loading="Paylaşılıyor…">
     <label class="field">
       <span class="field__label">Sorun</span>
       <textarea class="input" name="question" required minlength="5" maxlength="280"
@@ -45,5 +45,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/create_poll.js" defer></script>
+<script src="{{ static_url('js/create_poll.js') }}" defer></script>
 {% endblock %}

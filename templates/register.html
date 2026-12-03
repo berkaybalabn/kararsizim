@@ -7,7 +7,7 @@
 
   {% include "_errors.html" %}
 
-  <form action="/auth/register" method="post" class="form">
+  <form action="/auth/register" method="post" class="form" data-loading="Kayıt yapılıyor…">
     <label class="field">
       <span class="field__label">E-posta</span>
       <input class="input" type="email" name="email" autocomplete="email" required maxlength="255">

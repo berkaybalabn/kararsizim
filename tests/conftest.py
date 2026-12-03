@@ -53,6 +53,37 @@ class _UsersQuery:
         return _Result([user])
 
 
+class _PollsQuery:
+    def __init__(self, db):
+        self.db, self.filters, self.deleting = db, {}, False
+
+    def select(self, _columns):
+        return self
+
+    def delete(self):
+        self.deleting = True
+        return self
+
+    def eq(self, column, value):
+        self.filters[column] = value
+        return self
+
+    def limit(self, _count):
+        return self
+
+    def execute(self):
+        rows = [
+            p for p in self.db.polls
+            if all({"id": p["id"], "author_id": p["author"]["id"]}[k] == v
+                   for k, v in self.filters.items())
+        ]
+        if self.deleting:
+            for poll in rows:
+                self.db.polls.remove(poll)
+                self.db.votes = [v for v in self.db.votes if v["poll_id"] != poll["id"]]
+        return _Result([{"author_id": p["author"]["id"]} for p in rows])
+
+
 class _Rpc:
     def __init__(self, data):
         self.data = data
@@ -71,6 +102,8 @@ class FakeDB:
         self.votes: list[dict] = []  # {poll_id, choice_id, user_id, guest_id}
 
     def table(self, name):
+        if name == "polls":
+            return _PollsQuery(self)
         assert name == "users"
         return _UsersQuery(self)
 
@@ -101,7 +134,9 @@ class FakeDB:
 
     def _rpc_create_poll(self, params):
         author = next(u for u in self.users if u["id"] == params["p_author_id"])
-        return self.add_poll(author["username"], params["p_question"], params["p_choices"])["id"]
+        poll = self.add_poll(author["username"], params["p_question"], params["p_choices"])
+        poll["author"]["id"] = author["id"]
+        return poll["id"]
 
     def _rpc_get_feed(self, params):
         key = lambda p: (datetime.fromisoformat(p["created_at"]), p["id"])

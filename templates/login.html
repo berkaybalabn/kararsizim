@@ -7,7 +7,7 @@
 
   {% include "_errors.html" %}
 
-  <form action="/auth/login" method="post" class="form">
+  <form action="/auth/login" method="post" class="form" data-loading="Giriş yapılıyor…">
     <input type="hidden" name="next" value="{{ next_url }}">
     <label class="field">
       <span class="field__label">E-posta</span>

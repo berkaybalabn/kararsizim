@@ -11,8 +11,21 @@
     <a href="/create" class="btn btn--primary">+ Kararsızım Sor</a>
   </section>
 {% endif %}
+
+{% if current_user %}
+  <dialog class="dialog" id="delete-dialog" aria-labelledby="delete-title">
+    <form method="dialog">
+      <h2 class="dialog__title" id="delete-title">Anket silinsin mi?</h2>
+      <p class="card__subtitle">Anket ve tüm oyları kalıcı olarak silinir. Bu işlem geri alınamaz.</p>
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" value="cancel" autofocus>Vazgeç</button>
+        <button class="btn btn--danger" value="confirm">Evet, sil</button>
+      </div>
+    </form>
+  </dialog>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
-<script src="/static/js/voting.js" defer></script>
+<script src="{{ static_url('js/voting.js') }}" defer></script>
 {% endblock %}

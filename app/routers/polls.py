@@ -1,4 +1,4 @@
-"""Anket oluşturma ve oylama uçları."""
+"""Anket oluşturma, silme ve oylama uçları."""
 
 from uuid import UUID
 
@@ -7,7 +7,7 @@ from postgrest.exceptions import APIError
 from pydantic import ValidationError
 from supabase import Client
 
-from app.dependencies import get_current_user, get_db, get_or_create_guest_id
+from app.dependencies import get_current_user, get_db, get_or_create_guest_id, require_user
 from app.routers.pages import redirect, render
 from app.schemas import CurrentUser, PollCreate, VoteRequest, VoteResponse
 
@@ -86,3 +86,18 @@ def vote(
         status_code, detail = _VOTE_ERRORS[error.code]
         raise HTTPException(status_code=status_code, detail=detail) from None
     return VoteResponse.from_results(results, str(payload.choice_id))
+
+
+@router.delete("/api/polls/{poll_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_poll(
+    poll_id: UUID,
+    user: CurrentUser = Depends(require_user),
+    db: Client = Depends(get_db),
+):
+    """Yalnızca anketin sahibi silebilir; seçenekler ve oylar cascade ile silinir."""
+    rows = db.table("polls").select("author_id").eq("id", str(poll_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Anket bulunamadı.")
+    if rows[0]["author_id"] != user.id:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnızca kendi anketini silebilirsin.")
+    db.table("polls").delete().eq("id", str(poll_id)).eq("author_id", user.id).execute()

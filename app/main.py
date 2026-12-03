@@ -2,18 +2,22 @@ import logging
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from postgrest.exceptions import APIError
+from starlette.exceptions import HTTPException
 
 from app.config import BASE_DIR
 from app.database import DatabaseNotConfigured
+from app.hardening import harden
 from app.routers import auth, pages, polls
 from app.security import SecurityNotConfigured
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Kararsızım")
+app.middleware("http")(harden)
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 app.include_router(pages.router)
@@ -32,6 +36,14 @@ def service_unavailable(request: Request, error: Exception):
     if request.url.path.startswith("/api/"):
         return JSONResponse({"detail": message}, status_code=503)
     return pages.render(request, "error.html", status_code=503, message=message)
+
+
+@app.exception_handler(HTTPException)
+async def friendly_http_error(request: Request, error: HTTPException):
+    # Sayfa adreslerinde ham JSON yerine Türkçe hata sayfası göster.
+    if error.status_code == 404 and not request.url.path.startswith(("/api/", "/static/")):
+        return pages.render(request, "error.html", status_code=404, message="Aradığın sayfa bulunamadı.")
+    return await http_exception_handler(request, error)
 
 
 @app.get("/api/health", tags=["system"])

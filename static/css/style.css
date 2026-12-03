@@ -327,6 +327,35 @@ button.option:disabled { cursor: wait; opacity: 0.7; transform: none; }
   white-space: nowrap;
 }
 
+/* ---------------------------------------------------------- Silme ve onay */
+.poll__meta-end { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.poll__delete {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--pastel-rose);
+  color: var(--ink-rose);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.poll__delete:disabled { opacity: 0.6; cursor: wait; }
+
+.dialog {
+  margin: auto;
+  width: min(400px, calc(100% - 32px));
+  padding: 24px;
+  border: 1px solid var(--border-pastel);
+  border-radius: var(--radius-card);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-hover);
+}
+.dialog::backdrop { background: rgba(30, 27, 75, 0.35); }
+.dialog__title { font-size: 1.2rem; }
+.dialog__actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
 /* ---------------------------------------------------------- Animasyon */
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }
