@@ -42,7 +42,7 @@ def service_unavailable(request: Request, error: Exception):
 async def friendly_http_error(request: Request, error: HTTPException):
     # Sayfa adreslerinde ham JSON yerine Türkçe hata sayfası göster.
     if error.status_code == 404 and not request.url.path.startswith(("/api/", "/static/")):
-        return pages.render(request, "error.html", status_code=404, message="Aradığın sayfa bulunamadı.")
+        return pages.render(request, "error.html", status_code=404, title="Sayfa bulunamadı", message="Aradığın sayfa bulunamadı.")
     return await http_exception_handler(request, error)
 
 

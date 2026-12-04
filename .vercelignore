@@ -1,0 +1,10 @@
+.env
+.env.*
+.venv
+.idea
+.claude
+tests
+docs
+requirements-dev.txt
+__pycache__
+.pytest_cache
