@@ -5,7 +5,7 @@ from urllib.parse import quote, urlencode
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, status
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from supabase import Client
@@ -126,6 +126,31 @@ def comments_fragment(
     return render(
         request, "_comments.html", user,
         poll_id=str(poll_id), comments=comments, commented=commented,
+    )
+
+
+def _site_url(request: Request) -> str:
+    # Yayında her zaman https; proxy arkasında şema http görünebilir.
+    scheme = "https" if get_settings().is_prod else request.url.scheme
+    return f"{scheme}://{request.url.netloc}"
+
+
+@router.get("/robots.txt")
+def robots(request: Request):
+    return PlainTextResponse(
+        "User-agent: *\nDisallow: /api/\n"
+        f"Sitemap: {_site_url(request)}/sitemap.xml\n"
+    )
+
+
+@router.get("/sitemap.xml")
+def sitemap(request: Request):
+    # Anketlerin ayrı sayfası olmadığı için dizine eklenecek tek içerik sayfası ana akış.
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        f"<url><loc>{_site_url(request)}/</loc></url></urlset>\n",
+        media_type="application/xml",
     )
 
 
