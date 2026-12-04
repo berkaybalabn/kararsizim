@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Giriş Yap · Kararsızım{% endblock %}
+{% block title %}Giriş Yap · Kararsizin{% endblock %}
 {% block content %}
 <section class="card auth-card">
   <h1 class="card__title">Tekrar hoş geldin</h1>
@@ -10,8 +10,8 @@
   <form action="/auth/login" method="post" class="form" data-loading="Giriş yapılıyor…">
     <input type="hidden" name="next" value="{{ next_url }}">
     <label class="field">
-      <span class="field__label">E-posta</span>
-      <input class="input" type="email" name="email" autocomplete="email" required maxlength="255">
+      <span class="field__label">E-posta veya kullanıcı adı</span>
+      <input class="input" type="text" name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="255">
     </label>
     <label class="field">
       <span class="field__label">Parola</span>

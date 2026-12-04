@@ -1,5 +1,5 @@
 /* =====================================================================
-   Kararsızım — "Soft Layered Pastel" tasarım sistemi
+   Kararsizin — "Soft Layered Pastel" tasarım sistemi
    ===================================================================== */
 
 /* ---------------------------------------------------------- Token'lar */
@@ -100,6 +100,8 @@ button, input, textarea { font: inherit; color: inherit; }
   text-decoration: none;
   white-space: nowrap;
 }
+
+.logo__mark { vertical-align: -0.55em; margin-right: 8px; }
 
 /* Marka noktası: şeftali → lavanta geçişli daire vurgusu.
    Metindeki "." erişilebilirlik ve kopyalama için kalır, görsel olarak daire çizilir. */
@@ -292,6 +294,16 @@ button.option:disabled { cursor: wait; opacity: 0.7; transform: none; }
 .option__percent { color: var(--ink-mint); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .option--selected { border-color: var(--pastel-mint-strong); color: var(--ink-mint); }
 .option--selected .option__bar { background: var(--pastel-mint-strong); }
+
+/* ---------------------------------------------------------- Yorumlar */
+.comments { margin-top: 12px; border-top: 1px solid var(--border-pastel); padding-top: 12px; }
+.comments summary { cursor: pointer; color: var(--ink-lavender); font-size: 0.875rem; font-weight: 600; }
+.comments__list { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.comment { background: var(--bg-surface-subtle); border-radius: var(--radius-option); padding: 10px 14px; font-size: 0.925rem; }
+.comment .poll__author { margin-right: 6px; }
+.comments__note { color: var(--text-secondary); font-size: 0.85rem; margin-top: 12px; }
+.comments__form { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.comments__form .input { flex: 1; min-width: 0; }
 
 /* ---------------------------------------------------------- Anket formu */
 .field__hint--end { align-self: flex-end; font-variant-numeric: tabular-nums; }

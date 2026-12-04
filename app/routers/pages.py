@@ -105,6 +105,30 @@ def feed_fragment(
     )
 
 
+@router.get("/polls/{poll_id}/comments")
+def comments_fragment(
+    request: Request,
+    poll_id: UUID,
+    user: CurrentUser | None = Depends(get_current_user),
+    db: Client = Depends(get_db),
+):
+    """Kart altındaki yorum bölümü için HTML parçası (en yeni 100 yorum)."""
+    def query():
+        return (
+            db.table("comments")
+            .select("user_id, body, created_at, users(username)")
+            .eq("poll_id", str(poll_id))
+        )
+
+    comments = query().order("created_at", desc=True).limit(100).execute().data
+    # Kullanıcının yorumu ilk 100'ün dışında kalsa da form tekrar gösterilmesin.
+    commented = bool(user and query().eq("user_id", user.id).limit(1).execute().data)
+    return render(
+        request, "_comments.html", user,
+        poll_id=str(poll_id), comments=comments, commented=commented,
+    )
+
+
 @router.get("/register")
 def register_page(request: Request, user: CurrentUser | None = Depends(get_current_user)):
     if user:

@@ -23,7 +23,7 @@ class _Result:
 
 class _UsersQuery:
     def __init__(self, db):
-        self.db, self.row, self.email = db, None, None
+        self.db, self.row, self.match = db, None, None
 
     def insert(self, row):
         self.row = row
@@ -33,8 +33,8 @@ class _UsersQuery:
         return self
 
     def eq(self, column, value):
-        assert column == "email"
-        self.email = value
+        assert column in ("email", "username")
+        self.match = (column, value)
         return self
 
     def limit(self, _count):
@@ -42,7 +42,8 @@ class _UsersQuery:
 
     def execute(self):
         if self.row is None:
-            return _Result([u for u in self.db.users if u["email"] == self.email])
+            column, value = self.match
+            return _Result([u for u in self.db.users if u[column] == value])
         for column in ("email", "username"):
             if any(u[column] == self.row[column] for u in self.db.users):
                 raise APIError(
@@ -84,6 +85,40 @@ class _PollsQuery:
         return _Result([{"author_id": p["author"]["id"]} for p in rows])
 
 
+class _CommentsQuery:
+    def __init__(self, db):
+        self.db, self.row, self.filters = db, None, {}
+
+    def insert(self, row):
+        self.row = row
+        return self
+
+    def select(self, _columns):
+        return self
+
+    def eq(self, column, value):
+        self.filters[column] = value
+        return self
+
+    def order(self, _column, desc=False):
+        return self
+
+    def limit(self, _count):
+        return self
+
+    def execute(self):
+        if self.row is not None:
+            if any(all(c[k] == self.row[k] for k in ("poll_id", "user_id")) for c in self.db.comments):
+                raise APIError({"code": "23505", "message": "x"})
+            name = next((u["username"] for u in self.db.users if u["id"] == self.row["user_id"]), "?")
+            self.db.comments.append({**self.row, "created_at": "", "users": {"username": name}})
+            return _Result([self.row])
+        return _Result([
+            c for c in reversed(self.db.comments)
+            if all(c[k] == v for k, v in self.filters.items())
+        ])
+
+
 class _Rpc:
     def __init__(self, data):
         self.data = data
@@ -100,8 +135,11 @@ class FakeDB:
         self.rpc_calls: list[tuple[str, dict]] = []
         self.polls: list[dict] = []
         self.votes: list[dict] = []  # {poll_id, choice_id, user_id, guest_id}
+        self.comments: list[dict] = []
 
     def table(self, name):
+        if name == "comments":
+            return _CommentsQuery(self)
         if name == "polls":
             return _PollsQuery(self)
         assert name == "users"
@@ -160,6 +198,7 @@ class FakeDB:
                 **self._results(p), "id": p["id"], "question": p["question"],
                 "created_at": p["created_at"], "author": p["author"],
                 "has_voted": bool(seen),
+                "comment_count": sum(c["poll_id"] == p["id"] for c in self.comments),
                 "my_choice_id": mine[0]["choice_id"] if mine else None,
             })
         return feed

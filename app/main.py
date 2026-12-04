@@ -16,7 +16,7 @@ from app.security import SecurityNotConfigured
 
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="Kararsızım")
+app = FastAPI(title="Kararsizin")
 app.middleware("http")(harden)
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")

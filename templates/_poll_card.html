@@ -34,5 +34,9 @@
     {% endfor %}
   </ul>
   <p class="poll__total">{{ poll.total_votes }} oy</p>
+  <details class="comments" data-comments="{{ poll.id }}">
+    <summary>Yorumlar (<span data-comment-count>{{ poll.comment_count | default(0) }}</span>)</summary>
+    <div class="comments__body"></div>
+  </details>
 </article>
 {% endmacro %}

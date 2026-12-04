@@ -16,6 +16,7 @@ USERNAME_PATTERN = re.compile(r"[a-z0-9_]{3,24}")
 MIN_PASSWORD_LENGTH = 6
 QUESTION_MIN, QUESTION_MAX = 5, 280
 CHOICE_MAX = 100
+COMMENT_MAX = 280
 MIN_CHOICES, MAX_CHOICES = 2, 5
 
 
@@ -82,6 +83,18 @@ class PollCreate(BaseModel):
         if any(len(choice) > CHOICE_MAX for choice in filled):
             raise PydanticCustomError("choices", "Her seçenek en fazla 100 karakter olabilir.")
         return filled
+
+
+class CommentCreate(BaseModel):
+    body: str
+
+    @field_validator("body")
+    @classmethod
+    def validate_body(cls, value: str) -> str:
+        value = _clean_line(value)
+        if not 1 <= len(value) <= COMMENT_MAX:
+            raise PydanticCustomError("body", "Yorum 1 ile 280 karakter arasında olmalı.")
+        return value
 
 
 # ---------------------------------------------------------------- Oylama

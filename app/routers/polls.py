@@ -9,7 +9,7 @@ from supabase import Client
 
 from app.dependencies import get_current_user, get_db, get_or_create_guest_id, require_user
 from app.routers.pages import redirect, render
-from app.schemas import CurrentUser, PollCreate, VoteRequest, VoteResponse
+from app.schemas import CommentCreate, CurrentUser, PollCreate, VoteRequest, VoteResponse
 
 router = APIRouter(tags=["polls"])
 
@@ -86,6 +86,33 @@ def vote(
         status_code, detail = _VOTE_ERRORS[error.code]
         raise HTTPException(status_code=status_code, detail=detail) from None
     return VoteResponse.from_results(results, str(payload.choice_id))
+
+
+@router.post("/api/polls/{poll_id}/comments", status_code=status.HTTP_201_CREATED)
+def add_comment(
+    poll_id: UUID,
+    payload: dict,
+    user: CurrentUser = Depends(require_user),
+    db: Client = Depends(get_db),
+):
+    """Yalnızca üyeler; anket başına tek yorum (UNIQUE kısıtı)."""
+    try:
+        data = CommentCreate.model_validate(payload)
+    except ValidationError as error:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, error.errors()[0]["msg"]) from None
+    if not db.table("polls").select("author_id").eq("id", str(poll_id)).limit(1).execute().data:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Anket bulunamadı.")
+    try:
+        db.table("comments").insert(
+            {"poll_id": str(poll_id), "user_id": user.id, "body": data.body}
+        ).execute()
+    except APIError as error:
+        if error.code == "23505":
+            raise HTTPException(status.HTTP_409_CONFLICT, "Bu ankete zaten yorum yaptın.") from None
+        if error.code == "23503":  # anket az önce silinmiş ya da hesap artık yok
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Yorum kaydedilemedi.") from None
+        raise
+    return {"status": "success"}
 
 
 @router.delete("/api/polls/{poll_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,0 +1,24 @@
+{% if comments %}
+  <ul class="comments__list">
+    {% for comment in comments %}
+      <li class="comment">
+        <span class="poll__author">@{{ comment.users.username }}</span>
+        <span>{{ comment.body }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="comments__note">Henüz yorum yok.</p>
+{% endif %}
+
+{% if not current_user %}
+  <p class="comments__note"><a href="/login">Yorum yapmak için giriş yap</a></p>
+{% elif commented %}
+  <p class="comments__note">Bu ankete yorumunu yaptın.</p>
+{% else %}
+  <form class="comments__form" data-comment-form="{{ poll_id }}">
+    <input class="input" name="body" maxlength="280" required autocomplete="off"
+           aria-label="Yorumun" placeholder="Yorumunu yaz (tek hakkın var)">
+    <button type="submit" class="btn btn--secondary btn--sm">Gönder</button>
+  </form>
+{% endif %}

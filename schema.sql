@@ -1,5 +1,5 @@
 -- =====================================================================
--- Kararsızım — Supabase (PostgreSQL) şeması
+-- Kararsizin — Supabase (PostgreSQL) şeması
 -- Supabase SQL Editor'de bir kez çalıştırılır. Tekrar çalıştırılabilir (idempotent).
 --
 -- Erişim modeli:
@@ -88,6 +88,22 @@ CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
 CREATE INDEX IF NOT EXISTS idx_votes_guest_id ON votes(guest_id) WHERE guest_id IS NOT NULL;
 
 -- ---------------------------------------------------------------------
+-- 4b. Yorumlar (yalnızca üyeler; anket başına kişi başı tek yorum)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    poll_id UUID NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body VARCHAR(280) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_comments_body_len CHECK (char_length(btrim(body)) BETWEEN 1 AND 280),
+    CONSTRAINT uq_comments_poll_user UNIQUE (poll_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_comments_user_id ON comments(user_id);
+ALTER TABLE comments ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------
 -- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
 -- ---------------------------------------------------------------------
 ALTER TABLE users   ENABLE ROW LEVEL SECURITY;
@@ -152,6 +168,7 @@ AS $$
             'question', pg.question,
             'created_at', pg.created_at,
             'author', jsonb_build_object('id', pg.author_id, 'username', pg.username),
+            'comment_count', (SELECT count(*) FROM comments cm WHERE cm.poll_id = pg.id),
             'has_voted', EXISTS (
                 SELECT 1 FROM votes v
                 WHERE v.poll_id = pg.id

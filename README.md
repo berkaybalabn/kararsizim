@@ -1,4 +1,4 @@
-# Kararsızım.
+# Kararsizin.
 
 Karar veremediğin anlarda topluluğa danıştığın mikro-anket uygulaması.
 FastAPI + Jinja2 + Vanilla CSS/JS, veritabanı Supabase (PostgreSQL), yayın Vercel.

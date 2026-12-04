@@ -71,7 +71,7 @@ def test_login_logout_flow(client):
 
     response = client.post(
         "/auth/login",
-        data={"email": "AYSE@example.com", "password": USER["password"], "next": "/create"},
+        data={"identifier": "AYSE@example.com", "password": USER["password"], "next": "/create"},
     )
     assert response.status_code == 303
     assert response.headers["location"] == "/create"
@@ -89,10 +89,10 @@ def test_login_failure_is_generic(client, email):
     register(client)
     client.cookies.clear()
 
-    response = client.post("/auth/login", data={"email": email, "password": "yanlis-parola"})
+    response = client.post("/auth/login", data={"identifier": email, "password": "yanlis-parola"})
 
     assert response.status_code == 401
-    assert "E-posta veya parola hatalı." in response.text
+    assert "E-posta/kullanıcı adı veya parola hatalı." in response.text
     assert "access_token" not in response.headers.get("set-cookie", "")
 
 
@@ -105,7 +105,7 @@ def test_login_blocks_open_redirect(client, target):
 
     response = client.post(
         "/auth/login",
-        data={"email": USER["email"], "password": USER["password"], "next": target},
+        data={"identifier": USER["email"], "password": USER["password"], "next": target},
     )
 
     assert response.headers["location"] == "/"
@@ -144,7 +144,7 @@ def test_email_never_sent_to_client(client):
     client.cookies.clear()
     responses.append(register(client, password="1"))  # doğrulama hatası
     responses.append(
-        client.post("/auth/login", data={"email": USER["email"], "password": "yanlis"})
+        client.post("/auth/login", data={"identifier": USER["email"], "password": "yanlis"})
     )
 
     for response in responses:
@@ -180,7 +180,20 @@ def test_unconfigured_database_shows_friendly_error():
     from app.main import app
 
     get_supabase.cache_clear()
-    response = TestClient(app).post("/auth/login", data={"email": "a@example.com", "password": "x"})
+    response = TestClient(app).post("/auth/login", data={"identifier": "a@example.com", "password": "x"})
 
     assert response.status_code == 503
     assert "SUPABASE" not in response.text
+
+
+@pytest.mark.parametrize("identifier", [USER["username"], f"  @{USER['username'].upper()} "])
+def test_login_with_username(client, identifier):
+    register(client)
+    client.cookies.clear()
+
+    response = client.post(
+        "/auth/login", data={"identifier": identifier, "password": USER["password"]}
+    )
+
+    assert response.status_code == 303
+    assert "access_token" in response.cookies

@@ -153,6 +153,10 @@ CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
 
 > **Güncelleme (güncel şema `schema.sql` dosyasıdır):** `votes.guest_id` tarayıcı kimliğidir ve üye oylarında da saklanır. `chk_voter_identity` yalnızca ikisinden en az birinin dolu olmasını ister; `uq_votes_poll_guest` yalnızca misafir oylarını (`user_id IS NULL`) kapsar. Bir ankete o tarayıcıdan herhangi bir oy verilmişse misafir tekrar oy veremez (`cast_vote`). Misafire, hesapla verilmiş bir oyun seçimi işaretlenmeden gösterilir.
 
+> **Güncelleme:** Ürünün adı **kararsizin**, logosu XOX ızgarasıdır (`static/favicon.svg`). Üyeler her ankete en fazla bir yorum yazabilir (`comments` tablosu); misafirler yalnızca okur.
+
+> **Güncelleme:** Giriş, **e-posta veya kullanıcı adı** + parola ile yapılır (form alanı `identifier`).
+
 ### 4.1. Supabase Erişim Kuralı (`app/database.py`)
 * Backend yalnızca sunucu tarafında çalıştığı için `SUPABASE_SERVICE_ROLE_KEY` kullanarak Supabase istemcisini başlatır. Böylece `users` tablosundaki `password_hash` ve `email` alanları hiçbir zaman istemciye doğrudan açılmaz; tüm veri filtrelemesi FastAPI Pydantic şemalarından geçer.
 

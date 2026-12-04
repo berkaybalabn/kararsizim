@@ -15,10 +15,10 @@ from app.schemas import RegisterRequest
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-LOGIN_FAILED = "E-posta veya parola hatalı."
+LOGIN_FAILED = "E-posta/kullanıcı adı veya parola hatalı."
 UNIQUE_VIOLATION = "23505"
 
-# Kayıtlı olmayan e-postada da bcrypt çalıştırılır; yanıt süresinden
+# Kayıtlı olmayan hesapta da bcrypt çalıştırılır; yanıt süresinden
 # bir e-postanın kayıtlı olup olmadığı anlaşılmasın.
 _DUMMY_HASH = security.hash_password("kararsizim-dummy-password")
 
@@ -92,16 +92,19 @@ def register(
 @router.post("/login")
 def login(
     request: Request,
-    email: str = Form(""),
+    identifier: str = Form(""),
     password: str = Form(""),
     next: str = Form("/"),
     db: Client = Depends(get_db),
 ):
     target = security.safe_next(next)
+    # Kullanıcı adında "@" bulunamaz; baştaki "@" atıldıktan sonra kalan "@" e-posta demektir.
+    value = identifier.strip().lower().removeprefix("@")
+    column = "email" if "@" in value else "username"
     result = (
         db.table("users")
         .select("id, username, password_hash")
-        .eq("email", email.strip().lower())
+        .eq(column, value)
         .limit(1)
         .execute()
     )
