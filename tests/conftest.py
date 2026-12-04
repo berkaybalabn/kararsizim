@@ -33,7 +33,7 @@ class _UsersQuery:
         return self
 
     def eq(self, column, value):
-        assert column in ("email", "username")
+        assert column in ("email", "username", "id")
         self.match = (column, value)
         return self
 
@@ -119,6 +119,59 @@ class _CommentsQuery:
         ])
 
 
+class _ArticlesQuery:
+    def __init__(self, db):
+        self.db, self.row, self.id, self.deleting = db, None, None, False
+
+    def insert(self, row):
+        self.row = row
+        return self
+
+    def select(self, _columns):
+        return self
+
+    def delete(self):
+        self.deleting = True
+        return self
+
+    def eq(self, _column, value):
+        self.id = value
+        return self
+
+    def order(self, _column, desc=False):
+        return self
+
+    def limit(self, _count):
+        return self
+
+    def execute(self):
+        if self.row is not None:
+            name = next(u["username"] for u in self.db.users if u["id"] == self.row["author_id"])
+            article = {**self.row, "id": str(uuid.uuid4()), "users": {"username": name},
+                       "created_at": datetime.now(timezone.utc).isoformat()}
+            self.db.articles.append(article)
+            return _Result([article])
+        rows = [dict(a) for a in self.db.articles if self.id in (None, a["id"])]
+        if self.deleting:
+            self.db.articles = [a for a in self.db.articles if a["id"] != self.id]
+        return _Result(rows)
+
+
+class _Storage:
+    def __init__(self):
+        self.files: dict[str, bytes] = {}
+
+    def from_(self, _bucket):
+        return self
+
+    def upload(self, path, data, _options):
+        self.files[path] = data
+
+    def remove(self, paths):
+        for path in paths:
+            self.files.pop(path, None)
+
+
 class _Rpc:
     def __init__(self, data):
         self.data = data
@@ -136,8 +189,12 @@ class FakeDB:
         self.polls: list[dict] = []
         self.votes: list[dict] = []  # {poll_id, choice_id, user_id, guest_id}
         self.comments: list[dict] = []
+        self.articles: list[dict] = []
+        self.storage = _Storage()
 
     def table(self, name):
+        if name == "articles":
+            return _ArticlesQuery(self)
         if name == "comments":
             return _CommentsQuery(self)
         if name == "polls":

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Köşe Yazıları · Kararsizin{% endblock %}
+{% block content %}
+<h1 class="visually-hidden">Köşe yazıları</h1>
+{% if can_write %}
+  <a href="/yazilar/yeni" class="btn btn--primary load-more">+ Yazı Yaz</a>
+{% endif %}
+{% for article in articles %}
+  <article class="card article">
+    {% if article.image_url %}<img class="article__image" src="{{ article.image_url }}" alt="" loading="lazy">{% endif %}
+    <p class="poll__meta">
+      <span class="poll__author">@{{ article.users.username }}</span>
+      <time datetime="{{ article.created_at }}">{{ article.created_at | time_ago }}</time>
+    </p>
+    <h2 class="poll__question"><a class="article__link" href="/yazilar/{{ article.id }}">{{ article.title }}</a></h2>
+    <p class="article__excerpt">{{ article.body | truncate(180) }}</p>
+  </article>
+{% else %}
+  <section class="card empty-state">
+    <h2 class="card__title">Henüz yazı yok</h2>
+    <p class="card__subtitle">İlk köşe yazısı yakında burada.</p>
+  </section>
+{% endfor %}
+{% endblock %}

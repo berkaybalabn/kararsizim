@@ -17,6 +17,8 @@ MIN_PASSWORD_LENGTH = 6
 QUESTION_MIN, QUESTION_MAX = 5, 280
 CHOICE_MAX = 100
 COMMENT_MAX = 280
+TITLE_MIN, TITLE_MAX = 5, 120
+BODY_MIN, BODY_MAX = 200, 5000
 MIN_CHOICES, MAX_CHOICES = 2, 5
 
 
@@ -94,6 +96,28 @@ class CommentCreate(BaseModel):
         value = _clean_line(value)
         if not 1 <= len(value) <= COMMENT_MAX:
             raise PydanticCustomError("body", "Yorum 1 ile 280 karakter arasında olmalı.")
+        return value
+
+
+class ArticleCreate(BaseModel):
+    title: str
+    body: str
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        value = _clean_line(value)
+        if not TITLE_MIN <= len(value) <= TITLE_MAX:
+            raise PydanticCustomError("title", "Başlık 5 ile 120 karakter arasında olmalı.")
+        return value
+
+    @field_validator("body")
+    @classmethod
+    def validate_body(cls, value: str) -> str:
+        # Paragraflar korunur; tarayıcının CRLF'i tek karakter sayılır.
+        value = value.replace("\r\n", "\n").replace("\x00", "").strip()
+        if not BODY_MIN <= len(value) <= BODY_MAX:
+            raise PydanticCustomError("body", "Yazı 200 ile 5000 karakter arasında olmalı.")
         return value
 
 

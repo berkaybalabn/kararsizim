@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Yeni Yazı · Kararsizin{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">Köşe yazısı yaz</h1>
+  <p class="card__subtitle">Yazı 200 ile 5000 karakter arasında olmalı. İstersen bir görsel ekle.</p>
+
+  {% include "_errors.html" %}
+
+  <form action="/yazilar" method="post" enctype="multipart/form-data" class="form" data-loading="Yayınlanıyor…">
+    <label class="field">
+      <span class="field__label">Başlık</span>
+      <input class="input" type="text" name="title" value="{{ title or '' }}" required minlength="5" maxlength="120">
+    </label>
+    <label class="field">
+      <span class="field__label">Yazı</span>
+      <textarea class="input article__editor" name="body" required minlength="200" maxlength="5000">{{ body or '' }}</textarea>
+      <span class="field__hint field__hint--end" id="body-count" aria-live="polite"></span>
+    </label>
+    <label class="field">
+      <span class="field__label">Görsel (isteğe bağlı)</span>
+      <input class="input" type="file" name="image" accept="image/jpeg,image/png,image/webp">
+      <span class="field__hint">JPG, PNG veya WEBP; en fazla 4 MB.</span>
+    </label>
+    <button type="submit" class="btn btn--primary btn--block">Yayınla</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static_url('js/article.js') }}" defer></script>
+{% endblock %}

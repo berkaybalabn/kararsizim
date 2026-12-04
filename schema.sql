@@ -104,6 +104,31 @@ CREATE INDEX IF NOT EXISTS idx_comments_user_id ON comments(user_id);
 ALTER TABLE comments ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------
+-- 4c. Köşe yazıları (yalnızca asli üyeler yazar)
+--     Asli üye yapmak: UPDATE users SET is_columnist = TRUE WHERE username = '...';
+-- ---------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_columnist BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS articles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title VARCHAR(120) NOT NULL,
+    body VARCHAR(5000) NOT NULL,
+    image_path TEXT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_articles_title_len CHECK (char_length(btrim(title)) BETWEEN 5 AND 120),
+    CONSTRAINT chk_articles_body_len CHECK (char_length(btrim(body)) BETWEEN 200 AND 5000)
+);
+CREATE INDEX IF NOT EXISTS idx_articles_created_at ON articles(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_articles_author_id ON articles(author_id);
+ALTER TABLE articles ENABLE ROW LEVEL SECURITY;
+
+-- Görseller herkese açık okunur; yalnızca sunucu (service_role) yazar.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('yazi-gorselleri', 'yazi-gorselleri', TRUE, 4194304, ARRAY['image/jpeg'])
+ON CONFLICT (id) DO NOTHING;
+
+-- ---------------------------------------------------------------------
 -- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
 -- ---------------------------------------------------------------------
 ALTER TABLE users   ENABLE ROW LEVEL SECURITY;

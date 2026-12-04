@@ -32,6 +32,11 @@
   </header>
 
   <main class="container">
+    {% set path = request.url.path %}
+    <nav class="tabs" aria-label="Bölümler">
+      <a href="/" class="tabs__link" {% if path == '/' %}aria-current="page"{% endif %}>Anketler</a>
+      <a href="/yazilar" class="tabs__link" {% if path.startswith('/yazilar') %}aria-current="page"{% endif %}>Köşe Yazıları</a>
+    </nav>
     {% block content %}{% endblock %}
   </main>
 

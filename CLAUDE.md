@@ -157,6 +157,8 @@ CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
 
 > **Güncelleme:** Giriş, **e-posta veya kullanıcı adı** + parola ile yapılır (form alanı `identifier`).
 
+> **Güncelleme:** `/yazilar` köşe yazıları bölümünü herkes okur; yalnızca asli üyeler (`users.is_columnist`) yazar (başlık 5–120, yazı 200–5000 karakter, isteğe bağlı tek görsel, `yazi-gorselleri` deposu).
+
 ### 4.1. Supabase Erişim Kuralı (`app/database.py`)
 * Backend yalnızca sunucu tarafında çalıştığı için `SUPABASE_SERVICE_ROLE_KEY` kullanarak Supabase istemcisini başlatır. Böylece `users` tablosundaki `password_hash` ve `email` alanları hiçbir zaman istemciye doğrudan açılmaz; tüm veri filtrelemesi FastAPI Pydantic şemalarından geçer.
 

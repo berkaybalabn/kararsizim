@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException
 from app.config import BASE_DIR
 from app.database import DatabaseNotConfigured
 from app.hardening import harden
-from app.routers import auth, pages, polls
+from app.routers import articles, auth, pages, polls
 from app.security import SecurityNotConfigured
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 app.include_router(pages.router)
 app.include_router(auth.router)
 app.include_router(polls.router)
+app.include_router(articles.router)
 
 
 @app.exception_handler(DatabaseNotConfigured)

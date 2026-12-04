@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ article.title }} · Kararsizin{% endblock %}
+{% block content %}
+<article class="card article">
+  {% if article.image_url %}<img class="article__image" src="{{ article.image_url }}" alt="">{% endif %}
+  <p class="poll__meta">
+    <span class="poll__author">@{{ article.users.username }}</span>
+    <time datetime="{{ article.created_at }}">{{ article.created_at | time_ago }}</time>
+  </p>
+  <h1 class="card__title article__title">{{ article.title }}</h1>
+  <div class="article__body">{{ article.body }}</div>
+  {% if current_user and current_user.id == article.author_id %}
+    <details class="article__delete">
+      <summary>Yazıyı sil</summary>
+      <p class="comments__note">Bu işlem geri alınamaz.</p>
+      <form action="/yazilar/{{ article.id }}/sil" method="post" data-loading="Siliniyor…">
+        <button type="submit" class="btn btn--danger btn--sm">Evet, sil</button>
+      </form>
+    </details>
+  {% endif %}
+</article>
+{% endblock %}
