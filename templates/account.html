@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Hesabım · Kararsizin{% endblock %}
+{% block content %}
+<section class="card auth-card">
+  <h1 class="card__title">Hesabım</h1>
+  <p class="card__subtitle">@{{ current_user.username }}</p>
+  {% if current_user.is_admin %}<p><a href="/admin">Yönetim paneli</a></p>{% endif %}
+  {% if changed %}<p class="banner banner--success" role="status">Parolan değiştirildi.</p>{% endif %}
+
+  {% include "_errors.html" %}
+
+  <form action="/hesap/parola" method="post" class="form" data-loading="Kaydediliyor…">
+    <label class="field">
+      <span class="field__label">Mevcut parola</span>
+      <input class="input" type="password" name="current_password" autocomplete="current-password" required>
+    </label>
+    <label class="field">
+      <span class="field__label">Yeni parola</span>
+      <input class="input" type="password" name="new_password" autocomplete="new-password" required minlength="6">
+      <span class="field__hint">En az 6 karakter. Diğer cihazlardaki oturumlar kapanır.</span>
+    </label>
+    <button type="submit" class="btn btn--primary btn--block">Parolayı değiştir</button>
+  </form>
+</section>
+{% endblock %}

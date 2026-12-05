@@ -116,7 +116,7 @@ def comments_fragment(
     def query():
         return (
             db.table("comments")
-            .select("user_id, body, created_at, users(username)")
+            .select("id, user_id, body, created_at, users(username)")
             .eq("poll_id", str(poll_id))
         )
 

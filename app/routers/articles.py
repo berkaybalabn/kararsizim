@@ -137,7 +137,7 @@ def delete_article(
     if user is None:
         return redirect("/login")
     article = _find(db, article_id)
-    if article["author_id"] != user.id:
+    if article["author_id"] != user.id and not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnızca kendi yazını silebilirsin.")
     db.table("articles").delete().eq("id", str(article_id)).execute()
     if article["image_path"]:

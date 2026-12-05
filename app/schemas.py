@@ -32,6 +32,8 @@ class CurrentUser(BaseModel):
 
     id: str
     username: str
+    is_admin: bool = False
+    session_version: int = 0
 
 
 class RegisterRequest(BaseModel):

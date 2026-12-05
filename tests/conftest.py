@@ -23,7 +23,7 @@ class _Result:
 
 class _UsersQuery:
     def __init__(self, db):
-        self.db, self.row, self.match = db, None, None
+        self.db, self.row, self.match, self.changes = db, None, None, None
 
     def insert(self, row):
         self.row = row
@@ -40,7 +40,22 @@ class _UsersQuery:
     def limit(self, _count):
         return self
 
+    def update(self, changes):
+        self.changes = changes
+        return self
+
+    def order(self, _column):
+        return self
+
     def execute(self):
+        if self.changes is not None:
+            column, value = self.match
+            for user in self.db.users:
+                if user[column] == value:
+                    user.update(self.changes)
+            return _Result([])
+        if self.row is None and self.match is None:
+            return _Result(sorted(self.db.users, key=lambda u: u["username"]))
         if self.row is None:
             column, value = self.match
             return _Result([u for u in self.db.users if u[column] == value])
@@ -87,7 +102,7 @@ class _PollsQuery:
 
 class _CommentsQuery:
     def __init__(self, db):
-        self.db, self.row, self.filters = db, None, {}
+        self.db, self.row, self.filters, self.deleting = db, None, {}, False
 
     def insert(self, row):
         self.row = row
@@ -103,6 +118,10 @@ class _CommentsQuery:
     def order(self, _column, desc=False):
         return self
 
+    def delete(self):
+        self.deleting = True
+        return self
+
     def limit(self, _count):
         return self
 
@@ -111,12 +130,15 @@ class _CommentsQuery:
             if any(all(c[k] == self.row[k] for k in ("poll_id", "user_id")) for c in self.db.comments):
                 raise APIError({"code": "23505", "message": "x"})
             name = next((u["username"] for u in self.db.users if u["id"] == self.row["user_id"]), "?")
-            self.db.comments.append({**self.row, "created_at": "", "users": {"username": name}})
+            self.db.comments.append({**self.row, "id": str(uuid.uuid4()), "created_at": "", "users": {"username": name}})
             return _Result([self.row])
-        return _Result([
+        rows = [
             c for c in reversed(self.db.comments)
             if all(c[k] == v for k, v in self.filters.items())
-        ])
+        ]
+        if self.deleting:
+            self.db.comments = [c for c in self.db.comments if c not in rows]
+        return _Result(rows)
 
 
 class _ArticlesQuery:
@@ -190,6 +212,7 @@ class FakeDB:
         self.votes: list[dict] = []  # {poll_id, choice_id, user_id, guest_id}
         self.comments: list[dict] = []
         self.articles: list[dict] = []
+        self.hits: dict[str, int] = {}
         self.storage = _Storage()
 
     def table(self, name):
@@ -203,7 +226,8 @@ class FakeDB:
         return _UsersQuery(self)
 
     def rpc(self, name, params):
-        self.rpc_calls.append((name, params))
+        if name != "hit_rate_limit":  # her istekte çağrılır; testler iş çağrılarını izler
+            self.rpc_calls.append((name, params))
         handler = getattr(self, f"_rpc_{name}", None)  # merge_guest_votes: yalnızca kayıt
         return _Rpc(handler(params) if handler else 0)
 
@@ -259,6 +283,10 @@ class FakeDB:
                 "my_choice_id": mine[0]["choice_id"] if mine else None,
             })
         return feed
+
+    def _rpc_hit_rate_limit(self, params):
+        self.hits[params["p_key"]] = self.hits.get(params["p_key"], 0) + 1
+        return self.hits[params["p_key"]] <= params["p_max"]
 
     def _votes_of(self, poll_id):
         return [v for v in self.votes if v["poll_id"] == poll_id]

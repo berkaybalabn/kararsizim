@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Yönetim · Kararsizin{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="card__title">Yönetim</h1>
+  <p class="card__subtitle">Anket, yorum ve yazıları kendi sayfalarındaki "Sil" ile kaldırabilirsin.</p>
+  <ul class="members">
+    {% for member in users %}
+      <li class="member">
+        <span class="member__name">
+          <span class="poll__author">@{{ member.username }}</span>
+          {% if member.is_admin %}· admin{% endif %}
+          {% if member.is_columnist %}· asli üye{% endif %}
+          {% if member.is_banned %}· engelli{% endif %}
+        </span>
+        <form action="/admin/users/{{ member.id }}" method="post" class="member__actions">
+          <button class="btn btn--secondary btn--sm" name="action" value="{{ 'columnist_off' if member.is_columnist else 'columnist_on' }}">
+            {{ 'Asli üyeliği al' if member.is_columnist else 'Asli üye yap' }}
+          </button>
+          {% if not member.is_admin %}
+            <button class="btn btn--danger btn--sm" name="action" value="{{ 'unban' if member.is_banned else 'ban' }}">
+              {{ 'Engeli kaldır' if member.is_banned else 'Engelle' }}
+            </button>
+          {% endif %}
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

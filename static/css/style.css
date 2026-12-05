@@ -207,6 +207,7 @@ textarea.input { resize: vertical; min-height: 96px; }
 
 /* ---------------------------------------------------------- Uyarılar */
 .banner { border-radius: var(--radius-option); padding: 12px 14px; margin-top: 16px; font-size: 0.925rem; font-weight: 500; }
+.banner--success { background: var(--pastel-mint); color: var(--ink-mint); }
 .banner--error { background: var(--pastel-rose); color: var(--ink-rose); }
 
 .toast-area {
@@ -318,6 +319,12 @@ button.option:disabled { cursor: wait; opacity: 0.7; transform: none; }
 .article__editor { min-height: 280px; }
 .article__delete { margin-top: 24px; font-size: 0.875rem; color: var(--ink-rose); }
 .article__delete summary { cursor: pointer; margin-bottom: 8px; }
+
+a.navbar__user { text-decoration: none; }
+.comment__delete { border: 0; background: none; color: var(--ink-rose); font-size: 0.8rem; font-weight: 600; cursor: pointer; margin-left: 8px; }
+.members { list-style: none; margin-top: 16px; }
+.member { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border-pastel); }
+.member__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------------------------------------------------------- Anket formu */
 .field__hint--end { align-self: flex-end; font-variant-numeric: tabular-nums; }

@@ -31,6 +31,22 @@
     true
   );
 
+  document.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-delete-comment]");
+    if (!button || button.disabled || !window.confirm("Yorum silinsin mi?")) return;
+    const section = button.closest("[data-comments]");
+    button.disabled = true;
+    try {
+      const response = await fetch(`/api/comments/${url(button.dataset.deleteComment)}`, { method: "DELETE" });
+      if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+      await load(section);
+      // 100'den az yorumda sayaç yeniden yüklenen listeden gelir.
+    } catch {
+      button.disabled = false;
+      showToast("Yorum silinemedi. Tekrar dene.", "error");
+    }
+  });
+
   document.addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-comment-form]");
     if (!form) return;

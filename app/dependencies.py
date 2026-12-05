@@ -12,14 +12,33 @@ def get_db() -> Client:
     return get_supabase()
 
 
-def get_current_user(request: Request) -> CurrentUser | None:
+def get_current_user(request: Request, db: Client = Depends(get_db)) -> CurrentUser | None:
+    """Hesap her istekte veritabanından okunur: engel, yetki ve parola değişikliği hemen işler."""
     token = request.cookies.get(security.ACCESS_COOKIE)
     if not token:
         return None
     payload = security.decode_access_token(token)
     if payload is None:
         return None
-    return CurrentUser(id=payload["sub"], username=payload["username"])
+    rows = (
+        db.table("users")
+        .select("username, is_admin, is_banned, session_version")
+        .eq("id", payload["sub"])
+        .limit(1)
+        .execute()
+        .data
+    )
+    if not rows or rows[0].get("is_banned"):
+        return None
+    version = rows[0].get("session_version") or 0
+    if payload.get("v", 0) != version:  # parola değişince eski oturumlar düşer
+        return None
+    return CurrentUser(
+        id=payload["sub"],
+        username=rows[0]["username"],
+        is_admin=bool(rows[0].get("is_admin")),
+        session_version=version,
+    )
 
 
 def require_user(user: CurrentUser | None = Depends(get_current_user)) -> CurrentUser:

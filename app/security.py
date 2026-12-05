@@ -41,10 +41,10 @@ def verify_password(password: str, password_hash: str) -> bool:
 
 
 # ---------------------------------------------------------------- JWT oturumu
-def create_access_token(user_id: str, username: str) -> str:
+def create_access_token(user_id: str, username: str, session_version: int = 0) -> str:
     settings = get_settings()
     expires = datetime.now(timezone.utc) + timedelta(seconds=settings.access_token_max_age)
-    payload = {"sub": str(user_id), "username": username, "exp": expires}
+    payload = {"sub": str(user_id), "username": username, "v": session_version, "exp": expires}
     return jwt.encode(payload, _secret(), algorithm=settings.jwt_algorithm)
 
 

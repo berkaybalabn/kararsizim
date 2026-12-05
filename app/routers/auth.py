@@ -7,7 +7,7 @@ from postgrest.exceptions import APIError
 from pydantic import ValidationError
 from supabase import Client
 
-from app import security
+from app import ratelimit, security
 from app.dependencies import get_db, get_guest_id
 from app.routers.pages import redirect, render
 from app.schemas import RegisterRequest
@@ -33,7 +33,7 @@ def _validation_messages(error: ValidationError) -> list[str]:
     return messages
 
 
-def _sign_in(request: Request, db: Client, user_id: str, username: str, target: str):
+def _sign_in(request: Request, db: Client, user_id: str, username: str, target: str, version: int = 0):
     """Misafir oylarını hesaba aktarır, oturum cookie'sini atar ve yönlendirir."""
     guest_id = get_guest_id(request)
     if guest_id:
@@ -42,7 +42,7 @@ def _sign_in(request: Request, db: Client, user_id: str, username: str, target: 
         except Exception:  # Aktarım başarısız olsa da giriş engellenmez.
             logger.exception("Misafir oyları aktarılamadı")
     response = redirect(target)
-    security.set_auth_cookie(response, security.create_access_token(user_id, username))
+    security.set_auth_cookie(response, security.create_access_token(user_id, username, version))
     return response
 
 
@@ -59,6 +59,9 @@ def register(
         return render(
             request, "register.html", status_code=status_code, errors=errors, username=username
         )
+
+    if not ratelimit.allowed(db, "register", ratelimit.client_ip(request)):
+        return failed([ratelimit.TOO_MANY], status.HTTP_429_TOO_MANY_REQUESTS)
 
     try:
         data = RegisterRequest(email=email, username=username, password=password)
@@ -101,9 +104,15 @@ def login(
     # Kullanıcı adında "@" bulunamaz; baştaki "@" atıldıktan sonra kalan "@" e-posta demektir.
     value = identifier.strip().lower().removeprefix("@")
     column = "email" if "@" in value else "username"
+    ip = ratelimit.client_ip(request)
+    if not (ratelimit.allowed(db, "login_ip", ip) and ratelimit.allowed(db, "login", f"{ip}:{value}")):
+        return render(
+            request, "login.html", status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            errors=[ratelimit.TOO_MANY], next_url=target,
+        )
     result = (
         db.table("users")
-        .select("id, username, password_hash")
+        .select("id, username, password_hash, is_banned, session_version")
         .eq(column, value)
         .limit(1)
         .execute()
@@ -120,7 +129,14 @@ def login(
             errors=[LOGIN_FAILED],
             next_url=target,
         )
-    return _sign_in(request, db, user["id"], user["username"], target)
+    if user.get("is_banned"):  # yalnızca doğru parolayı bilen görür
+        return render(
+            request, "login.html", status_code=status.HTTP_403_FORBIDDEN,
+            errors=["Bu hesap engellendi."], next_url=target,
+        )
+    return _sign_in(
+        request, db, user["id"], user["username"], target, user.get("session_version") or 0
+    )
 
 
 @router.post("/logout")

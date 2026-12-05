@@ -7,6 +7,7 @@ from postgrest.exceptions import APIError
 from pydantic import ValidationError
 from supabase import Client
 
+from app import ratelimit
 from app.dependencies import get_current_user, get_db, get_or_create_guest_id, require_user
 from app.routers.pages import redirect, render
 from app.schemas import CommentCreate, CurrentUser, PollCreate, VoteRequest, VoteResponse
@@ -24,6 +25,12 @@ def create_poll(
 ):
     if user is None:
         return redirect("/login?next=/create")
+
+    if not ratelimit.allowed(db, "poll", user.id):
+        return render(
+            request, "create_poll.html", user, status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            errors=[ratelimit.TOO_MANY], question=question, choices=choices,
+        )
 
     try:
         data = PollCreate(question=question, choices=choices)
@@ -96,6 +103,7 @@ def add_comment(
     db: Client = Depends(get_db),
 ):
     """Yalnızca üyeler; anket başına tek yorum (UNIQUE kısıtı)."""
+    ratelimit.enforce(db, "comment", user.id)
     try:
         data = CommentCreate.model_validate(payload)
     except ValidationError as error:
@@ -121,10 +129,25 @@ def delete_poll(
     user: CurrentUser = Depends(require_user),
     db: Client = Depends(get_db),
 ):
-    """Yalnızca anketin sahibi silebilir; seçenekler ve oylar cascade ile silinir."""
+    """Anketin sahibi veya admin silebilir; seçenekler ve oylar cascade ile silinir."""
     rows = db.table("polls").select("author_id").eq("id", str(poll_id)).limit(1).execute().data
     if not rows:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Anket bulunamadı.")
-    if rows[0]["author_id"] != user.id:
+    if rows[0]["author_id"] != user.id and not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnızca kendi anketini silebilirsin.")
-    db.table("polls").delete().eq("id", str(poll_id)).eq("author_id", user.id).execute()
+    db.table("polls").delete().eq("id", str(poll_id)).execute()
+
+
+@router.delete("/api/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_comment(
+    comment_id: UUID,
+    user: CurrentUser = Depends(require_user),
+    db: Client = Depends(get_db),
+):
+    """Yorumun sahibi veya admin silebilir."""
+    rows = db.table("comments").select("user_id").eq("id", str(comment_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Yorum bulunamadı.")
+    if rows[0]["user_id"] != user.id and not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnızca kendi yorumunu silebilirsin.")
+    db.table("comments").delete().eq("id", str(comment_id)).execute()

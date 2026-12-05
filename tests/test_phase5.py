@@ -16,6 +16,7 @@ def member(client):
 
 
 def create(client, db, question="Silinecek anket?"):
+    db.hits.clear()  # istek sınırı bu testlerin konusu değil
     client.post("/polls/create", data={"question": question, "choices": ["A", "B"]})
     return db.polls[-1]
 

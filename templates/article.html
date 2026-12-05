@@ -9,7 +9,7 @@
   </p>
   <h1 class="card__title article__title">{{ article.title }}</h1>
   <div class="article__body">{{ article.body }}</div>
-  {% if current_user and current_user.id == article.author_id %}
+  {% if current_user and (current_user.is_admin or current_user.id == article.author_id) %}
     <details class="article__delete">
       <summary>Yazıyı sil</summary>
       <p class="comments__note">Bu işlem geri alınamaz.</p>

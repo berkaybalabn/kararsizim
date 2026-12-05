@@ -129,6 +129,36 @@ VALUES ('yazi-gorselleri', 'yazi-gorselleri', TRUE, 4194304, ARRAY['image/jpeg']
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------
+-- 4d. Yönetim, oturum sürümü ve istek sınırı
+--     Admin yapmak: UPDATE users SET is_admin = TRUE WHERE username = '...';
+-- ---------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_banned BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS session_version INT NOT NULL DEFAULT 0;
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+    key TEXT PRIMARY KEY,
+    hits INT NOT NULL,
+    window_start TIMESTAMPTZ NOT NULL
+);
+ALTER TABLE rate_limits ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION hit_rate_limit(p_key TEXT, p_max INT, p_window_seconds INT)
+RETURNS BOOLEAN
+LANGUAGE sql
+SET search_path = public
+AS $$
+    INSERT INTO rate_limits AS r (key, hits, window_start)
+    VALUES (p_key, 1, now())
+    ON CONFLICT (key) DO UPDATE SET
+        hits = CASE WHEN r.window_start < now() - make_interval(secs => p_window_seconds) THEN 1 ELSE r.hits + 1 END,
+        window_start = CASE WHEN r.window_start < now() - make_interval(secs => p_window_seconds) THEN now() ELSE r.window_start END
+    RETURNING hits <= p_max;
+$$;
+REVOKE ALL ON FUNCTION hit_rate_limit(TEXT, INT, INT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION hit_rate_limit(TEXT, INT, INT) TO service_role;
+
+-- ---------------------------------------------------------------------
 -- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
 -- ---------------------------------------------------------------------
 ALTER TABLE users   ENABLE ROW LEVEL SECURITY;
