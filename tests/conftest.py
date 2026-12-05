@@ -58,7 +58,7 @@ class _UsersQuery:
             return _Result(sorted(self.db.users, key=lambda u: u["username"]))
         if self.row is None:
             column, value = self.match
-            return _Result([u for u in self.db.users if u[column] == value])
+            return _Result([dict(u) for u in self.db.users if u[column] == value])  # gerçek DB gibi kopya
         for column in ("email", "username"):
             if any(u[column] == self.row[column] for u in self.db.users):
                 raise APIError(
@@ -84,6 +84,9 @@ class _PollsQuery:
         self.filters[column] = value
         return self
 
+    def order(self, _column, desc=False):
+        return self
+
     def limit(self, _count):
         return self
 
@@ -97,7 +100,7 @@ class _PollsQuery:
             for poll in rows:
                 self.db.polls.remove(poll)
                 self.db.votes = [v for v in self.db.votes if v["poll_id"] != poll["id"]]
-        return _Result([{"author_id": p["author"]["id"]} for p in rows])
+        return _Result([{**p, "author_id": p["author"]["id"]} for p in rows])
 
 
 class _CommentsQuery:
@@ -143,7 +146,7 @@ class _CommentsQuery:
 
 class _ArticlesQuery:
     def __init__(self, db):
-        self.db, self.row, self.id, self.deleting = db, None, None, False
+        self.db, self.row, self.id, self.deleting, self.author = db, None, None, False, None
 
     def insert(self, row):
         self.row = row
@@ -156,8 +159,11 @@ class _ArticlesQuery:
         self.deleting = True
         return self
 
-    def eq(self, _column, value):
-        self.id = value
+    def eq(self, column, value):
+        if column == "author_id":
+            self.author = value
+        else:
+            self.id = value
         return self
 
     def order(self, _column, desc=False):
@@ -173,7 +179,7 @@ class _ArticlesQuery:
                        "created_at": datetime.now(timezone.utc).isoformat()}
             self.db.articles.append(article)
             return _Result([article])
-        rows = [dict(a) for a in self.db.articles if self.id in (None, a["id"])]
+        rows = [dict(a) for a in self.db.articles if self.id in (None, a["id"]) and self.author in (None, a["author_id"])]
         if self.deleting:
             self.db.articles = [a for a in self.db.articles if a["id"] != self.id]
         return _Result(rows)
@@ -240,7 +246,7 @@ class FakeDB:
             "id": str(uuid.uuid4()),
             "question": question,
             "created_at": created_at.isoformat(),
-            "author": {"id": str(uuid.uuid4()), "username": username},
+            "author": {"id": str(uuid.uuid4()), "username": username, "avatar": None},
             "my_choice_id": None,
             "total_votes": 0,
             "choices": [

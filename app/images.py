@@ -13,7 +13,7 @@ class ImageError(ValueError):
     pass
 
 
-def to_jpeg(data: bytes) -> bytes:
+def to_jpeg(data: bytes, square: int | None = None) -> bytes:
     """Yeniden kodlama EXIF'i (konum bilgisi dahil) ve gömülü içeriği atar."""
     if len(data) > MAX_UPLOAD_BYTES:
         raise ImageError("Görsel en fazla 4 MB olabilir.")
@@ -26,6 +26,8 @@ def to_jpeg(data: bytes) -> bytes:
         raise
     except Exception:
         raise ImageError("Görsel okunamadı. JPG, PNG veya WEBP yükle.") from None
+    if square:  # ortadan kare kırp (avatar)
+        image = ImageOps.fit(image, (square, square))
     image.thumbnail((MAX_SIDE, MAX_SIDE))
     flat = Image.new("RGB", image.size, "white")
     flat.paste(image, mask=image.getchannel("A"))

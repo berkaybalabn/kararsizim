@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Köşe Yazıları · Kararsizin{% endblock %}
 {% block content %}
+{% from "_avatar.html" import user_link %}
 <h1 class="visually-hidden">Köşe yazıları</h1>
 {% if can_write %}
   <a href="/yazilar/yeni" class="btn btn--primary load-more">+ Yazı Yaz</a>
@@ -9,7 +10,7 @@
   <article class="card article">
     {% if article.image_url %}<img class="article__image" src="{{ article.image_url }}" alt="" loading="lazy">{% endif %}
     <p class="poll__meta">
-      <span class="poll__author">@{{ article.users.username }}</span>
+      {{ user_link(article.users.avatar, article.users.username) }}
       <time datetime="{{ article.created_at }}">{{ article.created_at | time_ago }}</time>
     </p>
     <h2 class="poll__question"><a class="article__link" href="/yazilar/{{ article.id }}">{{ article.title }}</a></h2>

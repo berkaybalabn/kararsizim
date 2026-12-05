@@ -38,7 +38,7 @@ def test_member_creates_poll_and_sees_it_in_feed(member, db):
     assert response.headers["location"] == "/"
     page = member.get("/").text
     assert "Sinema mı restoran mı?" in page and "Restoran" in page
-    assert '<span class="poll__author">@ayse_1</span>' in page
+    assert 'href="/u/ayse_1"' in page and "@ayse_1" in page
     assert USER["email"] not in page
 
 

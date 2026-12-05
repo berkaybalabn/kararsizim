@@ -1,9 +1,10 @@
 {# İki durumlu anket kartı. Sonuç modu işaretlemesi static/js/voting.js ile aynı tutulmalıdır. #}
+{% from "_avatar.html" import user_link %}
 {% macro poll_card(poll, is_owner=false) %}
 {% set voted = poll.has_voted %}
 <article class="card poll{% if voted %} poll--voted{% endif %}" data-poll-id="{{ poll.id }}">
   <header class="poll__meta">
-    <span class="poll__author">@{{ poll.author.username }}</span>
+    {{ user_link(poll.author.avatar, poll.author.username) }}
     <span class="poll__meta-end">
       <time datetime="{{ poll.created_at }}">{{ poll.created_at | time_ago }}</time>
       {% if is_owner %}

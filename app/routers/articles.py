@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/yazilar", include_in_schema=False)
 
 BUCKET = "yazi-gorselleri"
-_COLUMNS = "id, author_id, title, body, image_path, created_at, users(username)"
+_COLUMNS = "id, author_id, title, body, image_path, created_at, users(username, avatar)"
 
 
 def _is_columnist(db: Client, user: CurrentUser | None) -> bool:

@@ -159,6 +159,16 @@ REVOKE ALL ON FUNCTION hit_rate_limit(TEXT, INT, INT) FROM PUBLIC, anon, authent
 GRANT EXECUTE ON FUNCTION hit_rate_limit(TEXT, INT, INT) TO service_role;
 
 -- ---------------------------------------------------------------------
+-- 4e. Profil: avatar ("preset:N" veya "photo:dosya.jpg") ve kısa tanıtım
+-- ---------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar TEXT NULL;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS bio VARCHAR(160) NOT NULL DEFAULT '';
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('avatarlar', 'avatarlar', TRUE, 1048576, ARRAY['image/jpeg'])
+ON CONFLICT (id) DO NOTHING;
+
+-- ---------------------------------------------------------------------
 -- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
 -- ---------------------------------------------------------------------
 ALTER TABLE users   ENABLE ROW LEVEL SECURITY;
@@ -209,7 +219,7 @@ LANGUAGE sql STABLE
 SET search_path = public
 AS $$
     WITH page AS (
-        SELECT p.id, p.question, p.created_at, p.author_id, u.username
+        SELECT p.id, p.question, p.created_at, p.author_id, u.username, u.avatar
         FROM polls p
         JOIN users u ON u.id = p.author_id
         WHERE p_before_created_at IS NULL
@@ -222,7 +232,7 @@ AS $$
             'id', pg.id,
             'question', pg.question,
             'created_at', pg.created_at,
-            'author', jsonb_build_object('id', pg.author_id, 'username', pg.username),
+            'author', jsonb_build_object('id', pg.author_id, 'username', pg.username, 'avatar', pg.avatar),
             'comment_count', (SELECT count(*) FROM comments cm WHERE cm.poll_id = pg.id),
             'has_voted', EXISTS (
                 SELECT 1 FROM votes v

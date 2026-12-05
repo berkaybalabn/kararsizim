@@ -22,7 +22,7 @@ def get_current_user(request: Request, db: Client = Depends(get_db)) -> CurrentU
         return None
     rows = (
         db.table("users")
-        .select("username, is_admin, is_banned, session_version")
+        .select("username, is_admin, is_banned, session_version, avatar")
         .eq("id", payload["sub"])
         .limit(1)
         .execute()
@@ -38,6 +38,7 @@ def get_current_user(request: Request, db: Client = Depends(get_db)) -> CurrentU
         username=rows[0]["username"],
         is_admin=bool(rows[0].get("is_admin")),
         session_version=version,
+        avatar=rows[0].get("avatar"),
     )
 
 

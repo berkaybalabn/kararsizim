@@ -18,6 +18,7 @@ LIMITS = {
     "poll": (10, 3600),
     "comment": (20, 600),
     "password": (5, 900),
+    "profile": (10, 3600),
 }
 
 

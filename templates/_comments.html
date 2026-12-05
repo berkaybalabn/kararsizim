@@ -1,8 +1,9 @@
+{% from "_avatar.html" import user_link %}
 {% if comments %}
   <ul class="comments__list">
     {% for comment in comments %}
       <li class="comment">
-        <span class="poll__author">@{{ comment.users.username }}</span>
+        {{ user_link(comment.users.avatar, comment.users.username) }}
         <span>{{ comment.body }}</span>
         {% if current_user and (current_user.is_admin or current_user.id == comment.user_id) %}
           <button type="button" class="comment__delete" data-delete-comment="{{ comment.id }}">Sil</button>

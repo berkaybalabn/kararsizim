@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}@{{ profile.username }} · Kararsizin{% endblock %}
+{% block content %}
+{% from "_avatar.html" import avatar %}
+<section class="card profile-head">
+  {{ avatar(profile.avatar, profile.username, "avatar--large") }}
+  <h1 class="card__title">@{{ profile.username }}</h1>
+  {% if profile.is_columnist %}<p class="card__subtitle">Asli üye</p>{% endif %}
+  {% if profile.bio %}<p>{{ profile.bio }}</p>{% endif %}
+</section>
+<section class="card">
+  <h2 class="dialog__title">Anketleri</h2>
+  <ul class="members">
+    {% for poll in polls %}
+      <li class="member"><span>{{ poll.question }}</span><time class="comments__note" datetime="{{ poll.created_at }}">{{ poll.created_at | time_ago }}</time></li>
+    {% else %}
+      <li class="member">Henüz anket yok.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% if articles %}
+<section class="card">
+  <h2 class="dialog__title">Yazıları</h2>
+  <ul class="members">
+    {% for article in articles %}
+      <li class="member"><a href="/yazilar/{{ article.id }}">{{ article.title }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

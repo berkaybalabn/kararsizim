@@ -1,14 +1,41 @@
 {% extends "base.html" %}
 {% block title %}Hesabım · Kararsizin{% endblock %}
 {% block content %}
+{% from "_avatar.html" import avatar %}
 <section class="card auth-card">
   <h1 class="card__title">Hesabım</h1>
-  <p class="card__subtitle">@{{ current_user.username }}</p>
+  <p class="card__subtitle"><a href="/u/{{ current_user.username }}">@{{ current_user.username }} profilini gör</a></p>
   {% if current_user.is_admin %}<p><a href="/admin">Yönetim paneli</a></p>{% endif %}
-  {% if changed %}<p class="banner banner--success" role="status">Parolan değiştirildi.</p>{% endif %}
+  {% if message %}<p class="banner banner--success" role="status">{{ message }}</p>{% endif %}
 
   {% include "_errors.html" %}
 
+  <form action="/hesap/profil" method="post" enctype="multipart/form-data" class="form" data-loading="Kaydediliyor…">
+    <div class="profile-head">{{ avatar(profile.avatar, profile.username, "avatar--large") }}</div>
+    <fieldset class="field choices">
+      <legend class="field__label">Hazır avatar seç</legend>
+      <div class="avatar-grid">
+        {% for number in range(1, preset_count + 1) %}
+          <label class="avatar-option">
+            <input type="radio" name="preset" value="{{ number }}" {% if profile.avatar == "preset:%d" % number %}checked{% endif %}>
+            <img class="avatar avatar--medium" src="{{ avatar_url('preset:%d' % number) }}" alt="Avatar {{ number }}">
+          </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <label class="field">
+      <span class="field__label">veya fotoğraf yükle</span>
+      <input class="input" type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+      <span class="field__hint">Kare kırpılır; en fazla 4 MB. Herkes görebilir.</span>
+    </label>
+    <label class="field">
+      <span class="field__label">Hakkımda</span>
+      <input class="input" type="text" name="bio" maxlength="160" value="{{ profile.bio or '' }}">
+    </label>
+    <button type="submit" class="btn btn--primary btn--block">Profili kaydet</button>
+  </form>
+
+  <h2 class="section-title">Parola</h2>
   <form action="/hesap/parola" method="post" class="form" data-loading="Kaydediliyor…">
     <label class="field">
       <span class="field__label">Mevcut parola</span>

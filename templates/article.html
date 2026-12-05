@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ article.title }} · Kararsizin{% endblock %}
 {% block content %}
+{% from "_avatar.html" import user_link %}
 <article class="card article">
   {% if article.image_url %}<img class="article__image" src="{{ article.image_url }}" alt="">{% endif %}
   <p class="poll__meta">
-    <span class="poll__author">@{{ article.users.username }}</span>
+    {{ user_link(article.users.avatar, article.users.username) }}
     <time datetime="{{ article.created_at }}">{{ article.created_at | time_ago }}</time>
   </p>
   <h1 class="card__title article__title">{{ article.title }}</h1>

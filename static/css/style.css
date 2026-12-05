@@ -326,6 +326,22 @@ a.navbar__user { text-decoration: none; }
 .member { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border-pastel); }
 .member__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* ---------------------------------------------------------- Avatar ve profil */
+.avatar { display: inline-block; flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.avatar--letter { display: inline-grid; place-items: center; background: var(--pastel-peach); color: var(--ink-peach); font-size: 0.75rem; font-weight: 700; line-height: 1; }
+.avatar--medium { width: 52px; height: 52px; }
+.avatar--large { width: 96px; height: 96px; font-size: 2.2rem; }
+.user-link { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; min-width: 0; }
+a.navbar__user { display: inline-flex; align-items: center; gap: 6px; }
+.profile-head { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(60px, 1fr)); gap: 8px; }
+.avatar-option { display: grid; place-items: center; cursor: pointer; }
+.avatar-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.avatar-option img { border: 3px solid transparent; }
+.avatar-option input:checked + img { border-color: var(--ink-lavender); }
+.avatar-option input:focus-visible + img { outline: 3px solid var(--ink-lavender); }
+.section-title { font-size: 1.1rem; margin-top: 28px; }
+
 /* ---------------------------------------------------------- Anket formu */
 .field__hint--end { align-self: flex-end; font-variant-numeric: tabular-nums; }
 .choices { border: 0; min-width: 0; }
@@ -404,7 +420,7 @@ a.navbar__user { text-decoration: none; }
   .navbar__actions { gap: 4px; }
   .logo { font-size: 1.15rem; }
   .btn--sm { padding: 6px 10px; font-size: 0.825rem; }
-  .navbar__user { max-width: 90px; padding: 5px 8px; }
+  .navbar__user { max-width: 100px; padding: 4px 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -17,6 +17,9 @@
           <button class="btn btn--secondary btn--sm" name="action" value="{{ 'columnist_off' if member.is_columnist else 'columnist_on' }}">
             {{ 'Asli üyeliği al' if member.is_columnist else 'Asli üye yap' }}
           </button>
+          {% if member.avatar %}
+            <button class="btn btn--ghost btn--sm" name="action" value="avatar_reset">Avatar ve tanıtımı sıfırla</button>
+          {% endif %}
           {% if not member.is_admin %}
             <button class="btn btn--danger btn--sm" name="action" value="{{ 'unban' if member.is_banned else 'ban' }}">
               {{ 'Engeli kaldır' if member.is_banned else 'Engelle' }}

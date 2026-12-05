@@ -1,0 +1,13 @@
+{# Küçük yuvarlak avatar; seçilmemişse kullanıcı adının baş harfi. #}
+{% macro avatar(value, username, size="") %}
+{%- set src = avatar_url(value) -%}
+{%- if src -%}
+<img class="avatar {{ size }}" src="{{ src }}" alt="" loading="lazy">
+{%- else -%}
+<span class="avatar avatar--letter {{ size }}" aria-hidden="true">{{ username[:1] | upper }}</span>
+{%- endif -%}
+{% endmacro %}
+
+{% macro user_link(value, username) %}
+<a class="poll__author user-link" href="/u/{{ username }}">{{ avatar(value, username) }}@{{ username }}</a>
+{% endmacro %}

@@ -161,6 +161,8 @@ CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
 
 > **Güncelleme:** Admin (`users.is_admin`) her anket, yorum ve yazıyı silebilir; `/admin` panelinden asli üyelik ve engel yönetir. Parola `/hesap` sayfasından değişir (`session_version` eski oturumları düşürür). İstek sınırları `app/ratelimit.py` + `hit_rate_limit()`.
 
+> **Güncelleme:** Profil: `users.avatar` (16 hazır avatar veya `avatarlar` deposunda kare fotoğraf), `users.bio`; herkese açık `/u/{kullaniciadi}` sayfası.
+
 ### 4.1. Supabase Erişim Kuralı (`app/database.py`)
 * Backend yalnızca sunucu tarafında çalıştığı için `SUPABASE_SERVICE_ROLE_KEY` kullanarak Supabase istemcisini başlatır. Böylece `users` tablosundaki `password_hash` ve `email` alanları hiçbir zaman istemciye doğrudan açılmaz; tüm veri filtrelemesi FastAPI Pydantic şemalarından geçer.
 
