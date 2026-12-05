@@ -200,6 +200,48 @@ class _Storage:
             self.files.pop(path, None)
 
 
+class _MessagesQuery:
+    def __init__(self, db):
+        self.db, self.row, self.id, self.deleting, self.count = db, None, None, False, None
+
+    def insert(self, row):
+        self.row = row
+        return self
+
+    def select(self, _columns):
+        return self
+
+    def delete(self):
+        self.deleting = True
+        return self
+
+    def eq(self, _column, value):
+        self.id = value
+        return self
+
+    def order(self, _column, desc=False):
+        return self
+
+    def limit(self, count):
+        self.count = count
+        return self
+
+    def execute(self):
+        if self.row is not None:
+            user = next(u for u in self.db.users if u["id"] == self.row["user_id"])
+            self.db.message_seq += 1
+            self.db.messages.append({
+                **self.row, "id": self.db.message_seq,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "users": {"username": user["username"], "avatar": user.get("avatar")},
+            })
+            return _Result([])
+        rows = [m for m in reversed(self.db.messages) if self.id in (None, m["id"])]
+        if self.deleting:
+            self.db.messages = [m for m in self.db.messages if m not in rows]
+        return _Result(rows[: self.count])
+
+
 class _Rpc:
     def __init__(self, data):
         self.data = data
@@ -219,9 +261,13 @@ class FakeDB:
         self.comments: list[dict] = []
         self.articles: list[dict] = []
         self.hits: dict[str, int] = {}
+        self.messages: list[dict] = []
+        self.message_seq = 0
         self.storage = _Storage()
 
     def table(self, name):
+        if name == "messages":
+            return _MessagesQuery(self)
         if name == "articles":
             return _ArticlesQuery(self)
         if name == "comments":

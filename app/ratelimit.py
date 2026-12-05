@@ -19,6 +19,7 @@ LIMITS = {
     "comment": (20, 600),
     "password": (5, 900),
     "profile": (10, 3600),
+    "chat": (10, 30),
 }
 
 

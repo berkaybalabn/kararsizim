@@ -169,6 +169,19 @@ VALUES ('avatarlar', 'avatarlar', TRUE, 1048576, ARRAY['image/jpeg'])
 ON CONFLICT (id) DO NOTHING;
 
 -- ---------------------------------------------------------------------
+-- 4f. Genel sohbet (yalnızca üyeler)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS messages (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body VARCHAR(300) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_messages_body_len CHECK (char_length(btrim(body)) BETWEEN 1 AND 300)
+);
+CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id);
+ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------
 -- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
 -- ---------------------------------------------------------------------
 ALTER TABLE users   ENABLE ROW LEVEL SECURITY;

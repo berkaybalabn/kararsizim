@@ -342,6 +342,15 @@ a.navbar__user { display: inline-flex; align-items: center; gap: 6px; }
 .avatar-option input:focus-visible + img { outline: 3px solid var(--ink-lavender); }
 .section-title { font-size: 1.1rem; margin-top: 28px; }
 
+/* ---------------------------------------------------------- Sohbet */
+.chat__list { list-style: none; display: flex; flex-direction: column; gap: 10px; height: min(55vh, 520px); overflow-y: auto; margin-top: 12px; padding-right: 4px; }
+.message { display: flex; align-items: flex-end; gap: 8px; }
+.message--mine { flex-direction: row-reverse; }
+.message__bubble { max-width: 80%; background: var(--bg-surface-subtle); border-radius: var(--radius-option); padding: 8px 12px; font-size: 0.925rem; }
+.message--mine .message__bubble { background: var(--pastel-sky); }
+.message__head { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; }
+.message__time { color: var(--text-secondary); }
+
 /* ---------------------------------------------------------- Anket formu */
 .field__hint--end { align-self: flex-end; font-variant-numeric: tabular-nums; }
 .choices { border: 0; min-width: 0; }

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Sohbet · Kararsizin{% endblock %}
+{% block content %}
+<section class="card chat">
+  <h1 class="dialog__title">Genel sohbet</h1>
+  <p class="comments__note">Tüm üyeler görür.</p>
+  <ul class="chat__list" id="chat-list" aria-live="polite" tabindex="0"></ul>
+  <p class="comments__note" id="chat-status">Yükleniyor…</p>
+  <form class="comments__form" id="chat-form">
+    <input class="input" name="body" maxlength="300" required autocomplete="off" aria-label="Mesajın" placeholder="Mesaj yaz">
+    <button type="submit" class="btn btn--primary btn--sm">Gönder</button>
+  </form>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ static_url('js/chat.js') }}" defer></script>
+{% endblock %}
