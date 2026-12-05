@@ -31,3 +31,8 @@ def test_members_split_and_hide_private_fields(client, db):
     assert [m["username"] for m in data["offline"]] == ["eski"]
     assert "@example.com" not in response.text and "last_seen" not in response.text
     assert "members.js" in client.get("/").text
+
+
+def test_panel_does_not_reuse_list_class(client):
+    # ".members" profil/yönetim listelerinin sınıfı; panel onu kullanırsa listeler üst üste biner.
+    assert 'class="members' not in client.get("/").text

@@ -10,7 +10,7 @@
 
   function item(member, online) {
     const link = document.createElement("a");
-    link.className = "members__item" + (online ? "" : " members__item--offline");
+    link.className = "online-panel__item" + (online ? "" : " online-panel__item--offline");
     link.href = `/u/${encodeURIComponent(member.username)}`;
     const picture = document.createElement(member.avatar_url ? "img" : "span");
     picture.className = "avatar" + (member.avatar_url ? "" : " avatar--letter");
@@ -27,7 +27,7 @@
 
   function group(title, members, online) {
     const heading = document.createElement("h3");
-    heading.className = "members__title";
+    heading.className = "online-panel__title";
     heading.textContent = `${title} (${members.length})`;
     return [heading, ...members.map((member) => item(member, online))];
   }
