@@ -1,12 +1,29 @@
 {% extends "base.html" %}
+{% block title %}{% if single %}{{ single.question }} · {% endif %}Kararsizin{% endblock %}
+{% block head %}
+  {% if single %}
+    <meta property="og:title" content="{{ single.question }}">
+    <meta property="og:description" content="Kararsız kaldım, sen ne dersin? Oyunu ver.">
+    <meta property="og:url" content="{{ site_url }}/anket/{{ single.id }}">
+    <meta property="og:type" content="website">
+  {% endif %}
+{% endblock %}
 {% block content %}
+{% if not single %}
+  <nav class="chips" aria-label="Kategoriler">
+    <a href="/" class="tag{% if not category %} tag--active{% endif %}">Tümü</a>
+    {% for key, label in categories.items() %}
+      <a href="/?kategori={{ key }}" class="tag{% if category == key %} tag--active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
 {% if polls %}
   <h1 class="visually-hidden">Anket akışı</h1>
   {% include "_feed_page.html" %}
 {% else %}
   <section class="card empty-state">
     <p class="empty-state__emoji" aria-hidden="true">🤔</p>
-    <h1 class="card__title">Burası henüz sessiz</h1>
+    <h1 class="card__title">{{ "Bu kategoride henüz anket yok" if category else "Burası henüz sessiz" }}</h1>
     <p class="card__subtitle">İlk kararsızlığı sen paylaş, topluluk yardıma gelsin.</p>
     <a href="/create" class="btn btn--primary">+ Kararsızım Sor</a>
   </section>
@@ -29,4 +46,5 @@
 {% block scripts %}
 <script src="{{ static_url('js/voting.js') }}" defer></script>
 <script src="{{ static_url('js/comments.js') }}" defer></script>
+<script src="{{ static_url('js/extras.js') }}" defer></script>
 {% endblock %}

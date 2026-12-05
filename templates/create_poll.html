@@ -37,6 +37,20 @@
       <button type="button" class="btn btn--secondary btn--sm choices__add" id="add-choice">Seçenek Ekle (+)</button>
     </fieldset>
 
+    <label class="field">
+      <span class="field__label">Kategori (isteğe bağlı)</span>
+      <select class="input" name="category">
+        <option value="">Seçme</option>
+        {% for key, label in categories.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field__label">Süre</span>
+      <select class="input" name="duration">
+        <option value="">Süresiz</option>
+        {% for key, label in durations.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+      </select>
+    </label>
     <button type="submit" class="btn btn--primary btn--block">Anketi Paylaş</button>
   </form>
 

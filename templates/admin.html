@@ -10,7 +10,7 @@
         <span class="member__name">
           <span class="poll__author">@{{ member.username }}</span>
           {% if member.is_admin %}· admin{% endif %}
-          {% if member.is_columnist %}· asli üye{% endif %}
+          {% if member.is_columnist %}· elle asli üye{% endif %}
           {% if member.is_banned %}· engelli{% endif %}
         </span>
         <form action="/admin/users/{{ member.id }}" method="post" class="member__actions">

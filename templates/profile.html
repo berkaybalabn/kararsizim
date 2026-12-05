@@ -5,7 +5,7 @@
 <section class="card profile-head">
   {{ avatar(profile.avatar, profile.username, "avatar--large") }}
   <h1 class="card__title">@{{ profile.username }}</h1>
-  {% if profile.is_columnist %}<p class="card__subtitle">Asli üye</p>{% endif %}
+  {% include "_rank_card.html" %}
   {% if profile.bio %}<p>{{ profile.bio }}</p>{% endif %}
 </section>
 <section class="card">

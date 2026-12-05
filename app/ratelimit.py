@@ -20,6 +20,8 @@ LIMITS = {
     "password": (5, 900),
     "profile": (10, 3600),
     "chat": (10, 30),
+    "reaction": (30, 60),
+    "article": (3, 86400),
 }
 
 

@@ -8,6 +8,10 @@
 {%- endif -%}
 {% endmacro %}
 
-{% macro user_link(value, username) %}
-<a class="poll__author user-link" href="/u/{{ username }}">{{ avatar(value, username) }}@{{ username }}</a>
+{% macro rank_badge(rank) %}
+{% if rank %}<span class="rank rank--{{ rank.key }}">{{ rank.name.split()[0] }}</span>{% endif %}
+{% endmacro %}
+
+{% macro user_link(value, username, rank=none) %}
+<span class="user-line"><a class="poll__author user-link" href="/u/{{ username }}">{{ avatar(value, username) }}@{{ username }}</a>{{ rank_badge(rank) }}</span>
 {% endmacro %}

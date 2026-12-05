@@ -56,7 +56,7 @@ def poll_commented(db: Client, poll_id: str, commenter_id: str, commenter: str) 
     if poll and poll["author_id"] != commenter_id:
         _put(
             db, [poll["author_id"]], f"comment:{poll_id}",
-            f"@{commenter} anketine yorum yaptı: {_short(poll['question'])}", f"/#anket-{poll_id}",
+            f"@{commenter} anketine yorum yaptı: {_short(poll['question'])}", f"/anket/{poll_id}",
         )
 
 
@@ -68,7 +68,7 @@ def votes_reached(db: Client, poll_id: str, total: int) -> None:
     if poll:
         _put(
             db, [poll["author_id"]], f"votes:{poll_id}:{total}",
-            f"Anketin {total} oya ulaştı: {_short(poll['question'])}", f"/#anket-{poll_id}", once=True,
+            f"Anketin {total} oya ulaştı: {_short(poll['question'])}", f"/anket/{poll_id}", once=True,
         )
 
 

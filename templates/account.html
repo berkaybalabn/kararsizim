@@ -5,6 +5,11 @@
 <section class="card auth-card">
   <h1 class="card__title">Hesabım</h1>
   <p class="card__subtitle"><a href="/u/{{ current_user.username }}">@{{ current_user.username }} profilini gör</a></p>
+  {% include "_rank_card.html" %}
+  <details class="comments__note">
+    <summary>Puan nasıl kazanılır?</summary>
+    <p>Başkasının anketine oy +1, yorum +2. Anket açmak +5 (günde en çok 3). Köşe yazısı +20 (günde en çok 1). 100 puanda Kalfa, 300 puanda Asli üye.</p>
+  </details>
   {% if current_user.is_admin %}<p><a href="/admin">Yönetim paneli</a></p>{% endif %}
   {% if message %}<p class="banner banner--success" role="status">{{ message }}</p>{% endif %}
 

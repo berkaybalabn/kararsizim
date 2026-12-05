@@ -18,13 +18,15 @@ def _png():
     return output.getvalue()
 
 
-def test_only_columnists_can_write(client, db):
+def test_every_member_can_write_with_daily_limit(client, db):
     assert client.post("/yazilar", data=FORM).status_code == 303  # misafir → giriş
-    _member(client, db, columnist=False)
-    assert client.get("/yazilar/yeni").status_code == 403
-    assert client.post("/yazilar", data=FORM).status_code == 403
-    assert "+ Yazı Yaz" not in client.get("/yazilar").text
     assert db.articles == []
+    _member(client, db, columnist=False)
+    assert "+ Yazı Yaz" in client.get("/yazilar").text
+    assert client.get("/yazilar/yeni").status_code == 200
+    codes = [client.post("/yazilar", data=FORM).status_code for _ in range(4)]
+    assert codes == [303, 303, 303, 400] and len(db.articles) == 3
+    assert db.notifications == []  # acemi yazısı bildirim üretmez
 
 
 def test_columnist_publishes_with_image_and_deletes(client, db):

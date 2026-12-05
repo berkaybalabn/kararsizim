@@ -5,7 +5,7 @@
 <article class="card article">
   {% if article.image_url %}<img class="article__image" src="{{ article.image_url }}" alt="">{% endif %}
   <p class="poll__meta">
-    {{ user_link(article.users.avatar, article.users.username) }}
+    {{ user_link(article.users.avatar, article.users.username, ranks.get(article.author_id)) }}
     <time datetime="{{ article.created_at }}">{{ article.created_at | time_ago }}</time>
   </p>
   <h1 class="card__title article__title">{{ article.title }}</h1>

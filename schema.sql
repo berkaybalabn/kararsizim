@@ -198,6 +198,23 @@ CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------
+-- 4h. Anket ekleri (kategori, süre, sabitleme, tepki) ve puan
+--     Akış get_feed_v2 ile okunur; cast_vote süresi dolan anketi reddeder (KZ001).
+-- ---------------------------------------------------------------------
+ALTER TABLE polls ADD COLUMN IF NOT EXISTS category TEXT NULL;
+ALTER TABLE polls ADD COLUMN IF NOT EXISTS closes_at TIMESTAMPTZ NULL;
+ALTER TABLE polls ADD COLUMN IF NOT EXISTS is_featured BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS reactions (
+    poll_id UUID NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    emoji TEXT NOT NULL,
+    PRIMARY KEY (poll_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_reactions_user_id ON reactions(user_id);
+ALTER TABLE reactions ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------
 -- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
 -- ---------------------------------------------------------------------
 ALTER TABLE users   ENABLE ROW LEVEL SECURITY;
@@ -286,6 +303,95 @@ AS $$
     FROM page pg;
 $$;
 
+CREATE OR REPLACE FUNCTION get_feed_v2(
+    p_limit INT DEFAULT 20,
+    p_before_created_at TIMESTAMPTZ DEFAULT NULL,
+    p_before_id UUID DEFAULT NULL,
+    p_user_id UUID DEFAULT NULL,
+    p_guest_id TEXT DEFAULT NULL,
+    p_category TEXT DEFAULT NULL,
+    p_poll_id UUID DEFAULT NULL,
+    p_featured BOOLEAN DEFAULT FALSE
+)
+RETURNS JSONB
+LANGUAGE sql STABLE
+SET search_path = public
+AS $$
+    WITH page AS (
+        SELECT p.id, p.question, p.created_at, p.author_id, u.username, u.avatar,
+               p.category, p.closes_at, p.is_featured
+        FROM polls p
+        JOIN users u ON u.id = p.author_id
+        WHERE (p_before_created_at IS NULL
+               OR (p.created_at, p.id) < (p_before_created_at, COALESCE(p_before_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
+          AND (p_category IS NULL OR p.category = p_category)
+          AND (p_poll_id IS NULL OR p.id = p_poll_id)
+          AND (NOT p_featured OR p.is_featured)
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT LEAST(GREATEST(COALESCE(p_limit, 20), 1), 50)
+    )
+    SELECT COALESCE(jsonb_agg(
+        jsonb_build_object(
+            'id', pg.id,
+            'question', pg.question,
+            'created_at', pg.created_at,
+            'category', pg.category,
+            'closes_at', pg.closes_at,
+            'is_closed', COALESCE(pg.closes_at <= now(), FALSE),
+            'is_featured', pg.is_featured,
+            'reactions', COALESCE((SELECT jsonb_object_agg(r.emoji, r.n) FROM (
+                SELECT emoji, count(*) AS n FROM reactions WHERE poll_id = pg.id GROUP BY emoji) r), '{}'::jsonb),
+            'my_reaction', (SELECT emoji FROM reactions WHERE poll_id = pg.id AND user_id = p_user_id),
+            'author', jsonb_build_object('id', pg.author_id, 'username', pg.username, 'avatar', pg.avatar),
+            'comment_count', (SELECT count(*) FROM comments cm WHERE cm.poll_id = pg.id),
+            'has_voted', EXISTS (
+                SELECT 1 FROM votes v
+                WHERE v.poll_id = pg.id
+                  AND (
+                      (p_user_id IS NOT NULL AND v.user_id = p_user_id)
+                   OR (p_user_id IS NULL AND v.guest_id = p_guest_id)
+                  )
+            ),
+            'my_choice_id', (
+                SELECT v.choice_id FROM votes v
+                WHERE v.poll_id = pg.id
+                  AND (
+                      (p_user_id IS NOT NULL AND v.user_id = p_user_id)
+                   OR (p_user_id IS NULL AND v.user_id IS NULL AND v.guest_id = p_guest_id)
+                  )
+                LIMIT 1
+            )
+        ) || (get_poll_results(pg.id) - 'poll_id')
+        ORDER BY pg.created_at DESC, pg.id DESC
+    ), '[]'::jsonb)
+    FROM page pg;
+$$;
+
+-- 6.6 Puan: mevcut içerikten hesaplanır (silinen içerik puanını da götürür).
+CREATE OR REPLACE FUNCTION user_points(p_ids UUID[])
+RETURNS JSONB
+LANGUAGE sql STABLE
+SET search_path = public
+AS $$
+    SELECT COALESCE(jsonb_object_agg(u.id,
+          (SELECT count(*) FROM votes v JOIN polls p ON p.id = v.poll_id
+            WHERE v.user_id = u.id AND p.author_id <> u.id)
+        + 2 * (SELECT count(*) FROM comments c JOIN polls p ON p.id = c.poll_id
+            WHERE c.user_id = u.id AND p.author_id <> u.id)
+        + 5 * COALESCE((SELECT sum(LEAST(d.n, 3)) FROM (
+              SELECT count(*) AS n FROM polls WHERE author_id = u.id
+              GROUP BY (created_at AT TIME ZONE 'Europe/Istanbul')::date) d), 0)
+        + 20 * (SELECT count(DISTINCT (created_at AT TIME ZONE 'Europe/Istanbul')::date)
+              FROM articles WHERE author_id = u.id)
+    ), '{}'::jsonb)
+    FROM users u WHERE u.id = ANY(p_ids);
+$$;
+
+REVOKE ALL ON FUNCTION get_feed_v2(INT, TIMESTAMPTZ, UUID, UUID, TEXT, TEXT, UUID, BOOLEAN) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION get_feed_v2(INT, TIMESTAMPTZ, UUID, UUID, TEXT, TEXT, UUID, BOOLEAN) TO service_role;
+REVOKE ALL ON FUNCTION user_points(UUID[]) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION user_points(UUID[]) TO service_role;
+
 -- 6.3 Anket oluşturma (anket + seçenekler tek transaction'da)
 CREATE OR REPLACE FUNCTION create_poll(p_author_id UUID, p_question TEXT, p_choices TEXT[])
 RETURNS UUID
@@ -329,6 +435,10 @@ AS $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM polls WHERE id = p_poll_id) THEN
         RAISE EXCEPTION 'Anket bulunamadı.' USING ERRCODE = 'P0002';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM polls WHERE id = p_poll_id AND closes_at <= now()) THEN
+        RAISE EXCEPTION 'Anketin süresi doldu.' USING ERRCODE = 'KZ001';
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM choices WHERE id = p_choice_id AND poll_id = p_poll_id) THEN
@@ -399,3 +509,6 @@ GRANT EXECUTE ON FUNCTION get_feed(INT, TIMESTAMPTZ, UUID, UUID, TEXT) TO servic
 GRANT EXECUTE ON FUNCTION create_poll(UUID, TEXT, TEXT[]) TO service_role;
 GRANT EXECUTE ON FUNCTION cast_vote(UUID, UUID, UUID, TEXT) TO service_role;
 GRANT EXECUTE ON FUNCTION merge_guest_votes(UUID, TEXT) TO service_role;
+
+-- Üyeler paneli: son görülme (çevrimiçi durumu için)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;

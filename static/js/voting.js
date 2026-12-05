@@ -80,6 +80,8 @@
     if (response.status === 409) {
       // Başka sekmede oy verilmiş: güncel sonuçları göstermek için sayfayı yenile.
       setTimeout(() => window.location.reload(), 1500);
+    } else if (response.status === 410) {
+      setTimeout(() => window.location.reload(), 1500);
     } else if (response.status === 404) {
       card.remove();
     } else {

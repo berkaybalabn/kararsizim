@@ -1,5 +1,6 @@
 """Anket oluşturma, silme ve oylama uçları."""
 
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response, status
@@ -9,6 +10,7 @@ from supabase import Client
 
 from app import notify, ratelimit
 from app.dependencies import get_current_user, get_db, get_or_create_guest_id, require_user
+from app.polls_meta import CATEGORIES, DURATIONS, EMOJIS
 from app.routers.pages import redirect, render
 from app.schemas import CommentCreate, CurrentUser, PollCreate, VoteRequest, VoteResponse
 
@@ -20,6 +22,8 @@ def create_poll(
     request: Request,
     question: str = Form(""),
     choices: list[str] = Form([]),
+    category: str = Form(""),
+    duration: str = Form(""),
     user: CurrentUser | None = Depends(get_current_user),
     db: Client = Depends(get_db),
 ):
@@ -45,16 +49,25 @@ def create_poll(
             choices=choices,
         )
 
-    db.rpc(
+    poll_id = db.rpc(
         "create_poll",
         {"p_author_id": user.id, "p_question": data.question, "p_choices": data.choices},
-    ).execute()
+    ).execute().data
+    extras = {}
+    if category in CATEGORIES:
+        extras["category"] = category
+    if duration in DURATIONS:
+        closes = datetime.now(timezone.utc) + timedelta(hours=int(duration))
+        extras["closes_at"] = closes.isoformat()
+    if extras:
+        db.table("polls").update(extras).eq("id", poll_id).execute()
     return redirect("/")
 
 
 # cast_vote() fonksiyonunun / veritabanı kısıtlarının hata kodları
 _VOTE_ERRORS = {
     "P0002": (status.HTTP_404_NOT_FOUND, "Anket bulunamadı."),
+    "KZ001": (status.HTTP_410_GONE, "Anketin süresi doldu."),
     "22023": (status.HTTP_400_BAD_REQUEST, "Seçenek bu ankete ait değil."),
     "23505": (status.HTTP_409_CONFLICT, "Bu ankete zaten oy verdiniz."),
     # Oturum geçerli görünse de hesap artık yoksa (user_id yabancı anahtarı)
@@ -153,3 +166,54 @@ def delete_comment(
     if rows[0]["user_id"] != user.id and not user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnızca kendi yorumunu silebilirsin.")
     db.table("comments").delete().eq("id", str(comment_id)).execute()
+
+
+@router.post("/api/polls/{poll_id}/reaction")
+def react(
+    poll_id: UUID,
+    payload: dict,
+    user: CurrentUser = Depends(require_user),
+    db: Client = Depends(get_db),
+):
+    """Üye başına anket başına tek tepki; aynı emojiye tekrar basmak geri alır."""
+    emoji = payload.get("emoji")
+    if emoji not in EMOJIS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Geçersiz tepki.")
+    ratelimit.enforce(db, "reaction", user.id)
+    if not db.table("polls").select("author_id").eq("id", str(poll_id)).limit(1).execute().data:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Anket bulunamadı.")
+
+    def mine():
+        return db.table("reactions").select("emoji").eq("poll_id", str(poll_id)).eq("user_id", user.id)
+
+    current = mine().limit(1).execute().data
+    if current and current[0]["emoji"] == emoji:
+        db.table("reactions").delete().eq("poll_id", str(poll_id)).eq("user_id", user.id).execute()
+        selected = None
+    else:
+        db.table("reactions").upsert(
+            {"poll_id": str(poll_id), "user_id": user.id, "emoji": emoji}, on_conflict="poll_id,user_id"
+        ).execute()
+        selected = emoji
+    rows = db.table("reactions").select("emoji").eq("poll_id", str(poll_id)).limit(1000).execute().data
+    counts = {key: sum(r["emoji"] == key for r in rows) for key in EMOJIS}
+    return {"mine": selected, "counts": counts}
+
+
+@router.post("/api/polls/{poll_id}/feature")
+def feature(
+    poll_id: UUID,
+    user: CurrentUser = Depends(require_user),
+    db: Client = Depends(get_db),
+):
+    """Günün anketi (yalnızca admin). Aynı anda en çok bir tane; tekrar basmak kaldırır."""
+    if not user.is_admin:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnızca admin sabitleyebilir.")
+    rows = db.table("polls").select("is_featured").eq("id", str(poll_id)).limit(1).execute().data
+    if not rows:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Anket bulunamadı.")
+    featured = not rows[0].get("is_featured")
+    db.table("polls").update({"is_featured": False}).eq("is_featured", True).execute()
+    if featured:
+        db.table("polls").update({"is_featured": True}).eq("id", str(poll_id)).execute()
+    return {"featured": featured}

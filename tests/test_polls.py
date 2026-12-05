@@ -102,7 +102,7 @@ def test_feed_pagination_newest_first_without_gaps(client, db):
     pages, url = [], "/"
     while url:
         text = client.get(url).text
-        pages.append(re.findall(r"Soru \d\d\?", text))
+        pages.append(re.findall(r">(Soru \d\d\?)</h2>", text))
         match = re.search(r'data-load-more="([^"]+)"', text)
         url = unescape(match.group(1)) if match else None
 

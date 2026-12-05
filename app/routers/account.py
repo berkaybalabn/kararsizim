@@ -10,6 +10,7 @@ from app import notify, ratelimit, security
 from app.avatars import BUCKET, PRESET_COUNT
 from app.dependencies import get_current_user, get_db
 from app.images import MAX_UPLOAD_BYTES, ImageError, to_jpeg
+from app.ranks import ranks_for_users
 from app.routers.pages import redirect, render
 from app.schemas import MIN_PASSWORD_LENGTH, CurrentUser
 
@@ -35,7 +36,8 @@ def _profile(db: Client, column: str, value: str) -> dict | None:
 def _account(request: Request, db: Client, user: CurrentUser, code: int = status.HTTP_200_OK, **context):
     return render(
         request, "account.html", user, status_code=code,
-        profile=_profile(db, "id", user.id), preset_count=PRESET_COUNT, **context,
+        profile=_profile(db, "id", user.id), preset_count=PRESET_COUNT,
+        rank=ranks_for_users(db, [user.id])[user.id], **context,
     )
 
 
@@ -115,6 +117,7 @@ def profile_page(
 
     return render(
         request, "profile.html", user, profile=profile,
+        rank=ranks_for_users(db, [profile["id"]])[profile["id"]],
         polls=latest("polls", "id, question, created_at"),
         articles=latest("articles", "id, title, created_at"),
     )

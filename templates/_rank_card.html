@@ -1,0 +1,4 @@
+<p class="rank-line">
+  <span class="rank rank--{{ rank.key }}">{{ rank.name }}</span> {{ rank.points }} puan
+  {% if rank.next_name %}<span class="comments__note">{{ rank.next_name }} için {{ rank.remaining }} puan daha</span>{% endif %}
+</p>

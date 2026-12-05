@@ -167,6 +167,10 @@ CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
 
 > **Güncelleme:** Bildirimler seçicidir (`app/notify.py`): anketine yorum, oy eşikleri, yeni köşe yazısı, asli üyelik. `(user_id, ref)` tekildir; sohbet ve tekil oylar bildirim üretmez.
 
+> **Güncelleme:** Her üye köşe yazısı yazar (günde 3). Rank puanla belirlenir: Acemi (0), Kalfa (100), Asli (300); admin elle de Asli verebilir (`is_columnist`). Puan `user_points()` ile hesaplanır. Anketlerde kategori, süre, tepki, günün anketi ve `/anket/{id}` sayfası vardır; akış `get_feed_v2` kullanır. Koyu tema düğmesi alttadır.
+
+> **Güncelleme:** Herkes (misafirler dahil), sağ alttaki açılır panelde kimlerin çevrimiçi olduğunu görür (`GET /api/members`, `users.last_seen_at`; son 2,5 dakika).
+
 ### 4.1. Supabase Erişim Kuralı (`app/database.py`)
 * Backend yalnızca sunucu tarafında çalıştığı için `SUPABASE_SERVICE_ROLE_KEY` kullanarak Supabase istemcisini başlatır. Böylece `users` tablosundaki `password_hash` ve `email` alanları hiçbir zaman istemciye doğrudan açılmaz; tüm veri filtrelemesi FastAPI Pydantic şemalarından geçer.
 

@@ -33,7 +33,7 @@ class _UsersQuery:
         return self
 
     def eq(self, column, value):
-        assert column in ("email", "username", "id")
+        assert column in ("email", "username", "id", "is_columnist")
         self.match = (column, value)
         return self
 
@@ -58,7 +58,7 @@ class _UsersQuery:
             return _Result(sorted(self.db.users, key=lambda u: u["username"]))
         if self.row is None:
             column, value = self.match
-            return _Result([dict(u) for u in self.db.users if u[column] == value])  # gerçek DB gibi kopya
+            return _Result([dict(u) for u in self.db.users if u.get(column) == value])  # gerçek DB gibi kopya
         for column in ("email", "username"):
             if any(u[column] == self.row[column] for u in self.db.users):
                 raise APIError(
@@ -71,13 +71,17 @@ class _UsersQuery:
 
 class _PollsQuery:
     def __init__(self, db):
-        self.db, self.filters, self.deleting = db, {}, False
+        self.db, self.filters, self.deleting, self.changes = db, {}, False, None
 
     def select(self, _columns):
         return self
 
     def delete(self):
         self.deleting = True
+        return self
+
+    def update(self, changes):
+        self.changes = changes
         return self
 
     def eq(self, column, value):
@@ -91,16 +95,54 @@ class _PollsQuery:
         return self
 
     def execute(self):
-        rows = [
-            p for p in self.db.polls
-            if all({"id": p["id"], "author_id": p["author"]["id"]}[k] == v
-                   for k, v in self.filters.items())
-        ]
+        def value(poll, column):
+            if column == "author_id":
+                return poll["author"]["id"]
+            return poll.get(column, False if column == "is_featured" else None)
+
+        rows = [p for p in self.db.polls if all(value(p, k) == v for k, v in self.filters.items())]
+        if self.changes:
+            for poll in rows:
+                poll.update(self.changes)
         if self.deleting:
             for poll in rows:
                 self.db.polls.remove(poll)
                 self.db.votes = [v for v in self.db.votes if v["poll_id"] != poll["id"]]
         return _Result([{**p, "author_id": p["author"]["id"]} for p in rows])
+
+
+class _ReactionsQuery:
+    def __init__(self, db):
+        self.db, self.filters, self.row, self.deleting = db, {}, None, False
+
+    def select(self, _columns):
+        return self
+
+    def upsert(self, row, on_conflict):
+        assert on_conflict == "poll_id,user_id"
+        self.row = row
+        return self
+
+    def delete(self):
+        self.deleting = True
+        return self
+
+    def eq(self, column, value):
+        self.filters[column] = value
+        return self
+
+    def limit(self, _count):
+        return self
+
+    def execute(self):
+        if self.row:
+            self.filters = {k: self.row[k] for k in ("poll_id", "user_id")}
+        rows = [r for r in self.db.reactions if all(r[k] == v for k, v in self.filters.items())]
+        if self.row or self.deleting:
+            self.db.reactions = [r for r in self.db.reactions if r not in rows]
+        if self.row:
+            self.db.reactions.append(dict(self.row))
+        return _Result(rows)
 
 
 class _CommentsQuery:
@@ -311,11 +353,15 @@ class FakeDB:
         self.messages: list[dict] = []
         self.message_seq = 0
         self.notifications: list[dict] = []
+        self.reactions: list[dict] = []
+        self.points: dict[str, int] = {}
         self.storage = _Storage()
 
     def table(self, name):
         if name == "notifications":
             return _NotificationsQuery(self)
+        if name == "reactions":
+            return _ReactionsQuery(self)
         if name == "messages":
             return _MessagesQuery(self)
         if name == "articles":
@@ -328,7 +374,7 @@ class FakeDB:
         return _UsersQuery(self)
 
     def rpc(self, name, params):
-        if name != "hit_rate_limit":  # her istekte çağrılır; testler iş çağrılarını izler
+        if name not in ("hit_rate_limit", "user_points", "get_feed_v2"):  # her istekte çağrılır; testler iş çağrılarını izler
             self.rpc_calls.append((name, params))
         handler = getattr(self, f"_rpc_{name}", None)  # merge_guest_votes: yalnızca kayıt
         return _Rpc(handler(params) if handler else 0)
@@ -390,6 +436,34 @@ class FakeDB:
         self.hits[params["p_key"]] = self.hits.get(params["p_key"], 0) + 1
         return self.hits[params["p_key"]] <= params["p_max"]
 
+    def _rpc_user_points(self, params):
+        return {uid: self.points.get(uid, 0) for uid in params["p_ids"]}
+
+    def _rpc_get_feed_v2(self, params):
+        now = datetime.now(timezone.utc)
+        everything = self._rpc_get_feed({**params, "p_limit": len(self.polls)})
+        extras = {p["id"]: p for p in self.polls}
+        feed = []
+        for item in everything:
+            poll = extras[item["id"]]
+            closes = poll.get("closes_at")
+            mine = [r for r in self.reactions if r["poll_id"] == item["id"]]
+            item.update(
+                category=poll.get("category"), closes_at=closes,
+                is_closed=bool(closes) and datetime.fromisoformat(closes) <= now,
+                is_featured=poll.get("is_featured", False),
+                reactions={r["emoji"]: sum(x["emoji"] == r["emoji"] for x in mine) for r in mine},
+                my_reaction=next((r["emoji"] for r in mine if r["user_id"] == params["p_user_id"]), None),
+            )
+            if params["p_category"] and item["category"] != params["p_category"]:
+                continue
+            if params["p_poll_id"] and item["id"] != params["p_poll_id"]:
+                continue
+            if params["p_featured"] and not item["is_featured"]:
+                continue
+            feed.append(item)
+        return feed[: params["p_limit"]]
+
     def _votes_of(self, poll_id):
         return [v for v in self.votes if v["poll_id"] == poll_id]
 
@@ -409,6 +483,8 @@ class FakeDB:
         poll = next((p for p in self.polls if p["id"] == params["p_poll_id"]), None)
         if poll is None:
             fail("P0002")
+        if poll.get("closes_at") and datetime.fromisoformat(poll["closes_at"]) <= datetime.now(timezone.utc):
+            fail("KZ001")
         if params["p_choice_id"] not in [c["id"] for c in poll["choices"]]:
             fail("22023")
         user_id, guest_id = params["p_user_id"], params["p_guest_id"]

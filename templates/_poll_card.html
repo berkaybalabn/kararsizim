@@ -1,10 +1,11 @@
 {# İki durumlu anket kartı. Sonuç modu işaretlemesi static/js/voting.js ile aynı tutulmalıdır. #}
 {% from "_avatar.html" import user_link %}
-{% macro poll_card(poll, is_owner=false) %}
-{% set voted = poll.has_voted %}
+{% macro poll_card(poll, is_owner=false, viewer=none, rank=none) %}
+{# Süresi dolan anket herkese sonuç modunda görünür. #}
+{% set voted = poll.has_voted or poll.is_closed %}
 <article id="anket-{{ poll.id }}" class="card poll{% if voted %} poll--voted{% endif %}" data-poll-id="{{ poll.id }}">
   <header class="poll__meta">
-    {{ user_link(poll.author.avatar, poll.author.username) }}
+    {{ user_link(poll.author.avatar, poll.author.username, rank) }}
     <span class="poll__meta-end">
       <time datetime="{{ poll.created_at }}">{{ poll.created_at | time_ago }}</time>
       {% if is_owner %}
@@ -12,6 +13,13 @@
       {% endif %}
     </span>
   </header>
+  {% if poll.is_featured or poll.category or poll.closes_at %}
+    <p class="poll__tags">
+      {% if poll.is_featured %}<span class="tag tag--featured">★ Günün anketi</span>{% endif %}
+      {% if poll.category in categories %}<a class="tag" href="/?kategori={{ poll.category }}">{{ categories[poll.category] }}</a>{% endif %}
+      {% if poll.closes_at %}<span class="tag">{{ poll.closes_at | time_left }}</span>{% endif %}
+    </p>
+  {% endif %}
   <h2 class="poll__question">{{ poll.question }}</h2>
   <ul class="poll__options" tabindex="-1">
     {% for choice in poll.choices %}
@@ -35,6 +43,18 @@
     {% endfor %}
   </ul>
   <p class="poll__total">{{ poll.total_votes }} oy</p>
+  <div class="poll__actions">
+    <div class="reactions" role="group" aria-label="Tepkiler">
+      {% for emoji in emojis %}
+        {% set count = (poll.reactions or {}).get(emoji, 0) %}
+        <button type="button" class="reaction" data-reaction="{{ emoji }}" aria-pressed="{{ 'true' if poll.my_reaction == emoji else 'false' }}" {% if not viewer %}disabled title="Tepki için giriş yap"{% endif %}>{{ emoji }} <span>{{ count or '' }}</span></button>
+      {% endfor %}
+    </div>
+    <span>
+      {% if viewer and viewer.is_admin %}<button type="button" class="linklike" data-feature>{{ 'Sabitlemeyi kaldır' if poll.is_featured else 'Günün anketi yap' }}</button>{% endif %}
+      <button type="button" class="linklike" data-share="/anket/{{ poll.id }}" data-title="{{ poll.question }}">Paylaş</button>
+    </span>
+  </div>
   <details class="comments" data-comments="{{ poll.id }}">
     <summary>Yorumlar (<span data-comment-count>{{ poll.comment_count | default(0) }}</span>)</summary>
     <div class="comments__body"></div>

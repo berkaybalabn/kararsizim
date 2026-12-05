@@ -11,7 +11,7 @@ from starlette.exceptions import HTTPException
 from app.config import BASE_DIR
 from app.database import DatabaseNotConfigured
 from app.hardening import harden
-from app.routers import account, articles, auth, chat, notifications, pages, polls
+from app.routers import account, articles, auth, chat, notifications, pages, polls, presence
 from app.security import SecurityNotConfigured
 
 logger = logging.getLogger(__name__)
@@ -27,6 +27,7 @@ app.include_router(articles.router)
 app.include_router(account.router)
 app.include_router(chat.router)
 app.include_router(notifications.router)
+app.include_router(presence.router)
 
 
 @app.exception_handler(DatabaseNotConfigured)

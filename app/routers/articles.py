@@ -1,4 +1,4 @@
-"""Köşe yazıları: herkes okur, yalnızca asli üyeler yazar."""
+"""Köşe yazıları: herkes okur, her üye yazar. Bildirim yalnızca asli üye yazılarında gider."""
 
 import logging
 from uuid import UUID, uuid4
@@ -7,10 +7,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from pydantic import ValidationError
 from supabase import Client
 
-from app import notify
+from app import notify, ratelimit
 from app.config import get_settings
 from app.dependencies import get_current_user, get_db
 from app.images import MAX_UPLOAD_BYTES, ImageError, to_jpeg
+from app.ranks import ranks_for_users
 from app.routers.pages import redirect, render
 from app.schemas import ArticleCreate, CurrentUser
 
@@ -19,19 +20,6 @@ router = APIRouter(prefix="/yazilar", include_in_schema=False)
 
 BUCKET = "yazi-gorselleri"
 _COLUMNS = "id, author_id, title, body, image_path, created_at, users(username, avatar)"
-
-
-def _is_columnist(db: Client, user: CurrentUser | None) -> bool:
-    """Yetki her istekte veritabanından okunur; kaldırılınca hemen geçerli olur."""
-    if user is None:
-        return False
-    rows = db.table("users").select("is_columnist").eq("id", user.id).limit(1).execute().data
-    return bool(rows and rows[0].get("is_columnist"))
-
-
-def _require_columnist(db: Client, user: CurrentUser | None) -> None:
-    if not _is_columnist(db, user):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Yalnızca asli üyeler yazı yazabilir.")
 
 
 def _with_image_url(article: dict) -> dict:
@@ -57,23 +45,15 @@ def article_list(
     rows = db.table("articles").select(_COLUMNS).order("created_at", desc=True).limit(50).execute().data
     return render(
         request, "articles.html", user,
-        articles=[_with_image_url(row) for row in rows], can_write=_is_columnist(db, user),
+        articles=[_with_image_url(row) for row in rows],
+        ranks=ranks_for_users(db, [row["author_id"] for row in rows]),
     )
 
 
 @router.get("/yeni")
-def new_article_page(
-    request: Request,
-    user: CurrentUser | None = Depends(get_current_user),
-    db: Client = Depends(get_db),
-):
+def new_article_page(request: Request, user: CurrentUser | None = Depends(get_current_user)):
     if user is None:
         return redirect("/login?next=/yazilar/yeni")
-    if not _is_columnist(db, user):
-        return render(
-            request, "error.html", user, status_code=status.HTTP_403_FORBIDDEN,
-            title="Yetki gerekli", message="Köşe yazısını yalnızca asli üyeler yazabilir.",
-        )
     return render(request, "new_article.html", user)
 
 
@@ -88,7 +68,6 @@ def create_article(
 ):
     if user is None:
         return redirect("/login?next=/yazilar/yeni")
-    _require_columnist(db, user)
 
     def failed(errors: list[str]):
         return render(
@@ -105,6 +84,10 @@ def create_article(
     except ImageError as error:
         return failed([str(error)])
 
+    # Sınır yalnızca geçerli yazılara sayılır; düzeltme denemeleri hak harcamaz.
+    if not ratelimit.allowed(db, "article", user.id):
+        return failed(["Günde en fazla 3 yazı yayınlayabilirsin."])
+
     path = None
     if picture:
         path = f"{uuid4().hex}.jpg"
@@ -116,7 +99,9 @@ def create_article(
         if path:  # Kayıt oluşmadıysa yüklenen görsel sahipsiz kalmasın.
             db.storage.from_(BUCKET).remove([path])
         raise
-    notify.article_published(db, created["id"], data.title, user.id, user.username)
+    rank = ranks_for_users(db, [user.id]).get(user.id)
+    if rank and rank["key"] == "asli":
+        notify.article_published(db, created["id"], data.title, user.id, user.username)
     return redirect(f"/yazilar/{created['id']}")
 
 
@@ -127,7 +112,11 @@ def article_page(
     user: CurrentUser | None = Depends(get_current_user),
     db: Client = Depends(get_db),
 ):
-    return render(request, "article.html", user, article=_find(db, article_id))
+    article = _find(db, article_id)
+    return render(
+        request, "article.html", user, article=article,
+        ranks=ranks_for_users(db, [article["author_id"]]),
+    )
 
 
 @router.post("/{article_id}/sil")
