@@ -38,6 +38,9 @@
       <a href="/" class="tabs__link" {% if path == '/' %}aria-current="page"{% endif %}>Anketler</a>
       <a href="/yazilar" class="tabs__link" {% if path.startswith('/yazilar') %}aria-current="page"{% endif %}>Köşe Yazıları</a>
       <a href="/sohbet" class="tabs__link" {% if path == '/sohbet' %}aria-current="page"{% endif %}>Sohbet</a>
+      {% if current_user %}
+        <a href="/bildirimler" class="tabs__link" {% if path == '/bildirimler' %}aria-current="page"{% endif %}>Bildirimler<span class="tabs__badge" id="notification-count" hidden></span></a>
+      {% endif %}
     </nav>
     {% block content %}{% endblock %}
   </main>

@@ -182,6 +182,22 @@ CREATE INDEX IF NOT EXISTS idx_messages_user_id ON messages(user_id);
 ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
 
 -- ---------------------------------------------------------------------
+-- 4g. Bildirimler. (user_id, ref) tekildir: aynı konu üst üste bildirim üretmez.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ref TEXT NOT NULL,
+    text VARCHAR(300) NOT NULL,
+    url TEXT NOT NULL,
+    read_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_notifications_user_ref UNIQUE (user_id, ref)
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_user_created ON notifications(user_id, created_at DESC);
+ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------------
 -- 5. Row Level Security: açık, policy yok (yalnızca service_role erişir)
 -- ---------------------------------------------------------------------
 ALTER TABLE users   ENABLE ROW LEVEL SECURITY;

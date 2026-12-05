@@ -242,6 +242,53 @@ class _MessagesQuery:
         return _Result(rows[: self.count])
 
 
+class _NotificationsQuery:
+    def __init__(self, db):
+        self.db, self.filters, self.rows, self.changes, self.once = db, {}, None, None, False
+
+    def upsert(self, rows, on_conflict, ignore_duplicates):
+        assert on_conflict == "user_id,ref"
+        self.rows, self.once = rows, ignore_duplicates
+        return self
+
+    def update(self, changes):
+        self.changes = changes
+        return self
+
+    def select(self, _columns):
+        return self
+
+    def eq(self, column, value):
+        self.filters[column] = value
+        return self
+
+    def is_(self, column, _null):
+        self.filters[column] = None
+        return self
+
+    def order(self, _column, desc=False):
+        return self
+
+    def limit(self, _count):
+        return self
+
+    def execute(self):
+        if self.rows is not None:
+            for row in self.rows:
+                key = (row["user_id"], row["ref"])
+                old = next((n for n in self.db.notifications if (n["user_id"], n["ref"]) == key), None)
+                if old is None:
+                    self.db.notifications.append({**row, "id": len(self.db.notifications) + 1})
+                elif not self.once:
+                    old.update(row)
+            return _Result([])
+        found = [n for n in self.db.notifications if all(n[k] == v for k, v in self.filters.items())]
+        if self.changes:
+            for item in found:
+                item.update(self.changes)
+        return _Result([dict(n) for n in reversed(found)])
+
+
 class _Rpc:
     def __init__(self, data):
         self.data = data
@@ -263,9 +310,12 @@ class FakeDB:
         self.hits: dict[str, int] = {}
         self.messages: list[dict] = []
         self.message_seq = 0
+        self.notifications: list[dict] = []
         self.storage = _Storage()
 
     def table(self, name):
+        if name == "notifications":
+            return _NotificationsQuery(self)
         if name == "messages":
             return _MessagesQuery(self)
         if name == "articles":

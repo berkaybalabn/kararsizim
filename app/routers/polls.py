@@ -7,7 +7,7 @@ from postgrest.exceptions import APIError
 from pydantic import ValidationError
 from supabase import Client
 
-from app import ratelimit
+from app import notify, ratelimit
 from app.dependencies import get_current_user, get_db, get_or_create_guest_id, require_user
 from app.routers.pages import redirect, render
 from app.schemas import CommentCreate, CurrentUser, PollCreate, VoteRequest, VoteResponse
@@ -92,6 +92,7 @@ def vote(
             raise
         status_code, detail = _VOTE_ERRORS[error.code]
         raise HTTPException(status_code=status_code, detail=detail) from None
+    notify.votes_reached(db, str(poll_id), results["total_votes"])
     return VoteResponse.from_results(results, str(payload.choice_id))
 
 
@@ -120,6 +121,7 @@ def add_comment(
         if error.code == "23503":  # anket az önce silinmiş ya da hesap artık yok
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Yorum kaydedilemedi.") from None
         raise
+    notify.poll_commented(db, str(poll_id), user.id, user.username)
     return {"status": "success"}
 
 

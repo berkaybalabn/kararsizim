@@ -165,6 +165,8 @@ CREATE INDEX IF NOT EXISTS idx_votes_choice_id ON votes(choice_id);
 
 > **Güncelleme:** `/sohbet` yalnızca üyelere açık genel odadır (`messages`, en fazla 300 karakter); istemci 4 saniyede bir son 50 mesajı ister.
 
+> **Güncelleme:** Bildirimler seçicidir (`app/notify.py`): anketine yorum, oy eşikleri, yeni köşe yazısı, asli üyelik. `(user_id, ref)` tekildir; sohbet ve tekil oylar bildirim üretmez.
+
 ### 4.1. Supabase Erişim Kuralı (`app/database.py`)
 * Backend yalnızca sunucu tarafında çalıştığı için `SUPABASE_SERVICE_ROLE_KEY` kullanarak Supabase istemcisini başlatır. Böylece `users` tablosundaki `password_hash` ve `email` alanları hiçbir zaman istemciye doğrudan açılmaz; tüm veri filtrelemesi FastAPI Pydantic şemalarından geçer.
 

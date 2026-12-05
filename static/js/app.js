@@ -14,6 +14,19 @@
 
   window.Kararsizim = { showToast };
 
+  // Okunmamış bildirim sayısı yalnızca sayfa açılışında sorulur (sürekli yoklama yok).
+  const badge = document.getElementById("notification-count");
+  if (badge && window.location.pathname !== "/bildirimler") {
+    fetch("/api/notifications/count", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : { unread: 0 }))
+      .then(({ unread }) => {
+        if (!unread) return;
+        badge.textContent = unread > 9 ? "9+" : unread;
+        badge.hidden = false;
+      })
+      .catch(() => {});
+  }
+
   // ---------------------------------------------------------- Türkçe form uyarıları
   function warningFor(field) {
     const label = field.closest(".field")?.querySelector(".field__label")?.textContent.trim();

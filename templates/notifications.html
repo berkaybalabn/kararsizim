@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Bildirimler · Kararsizin{% endblock %}
+{% block content %}
+<section class="card">
+  <h1 class="dialog__title">Bildirimler</h1>
+  <p class="comments__note">Anketine yorum gelince, anketin oy eşiğine ulaşınca ve yeni köşe yazısı çıkınca haber veririz.</p>
+  <ul class="members">
+    {% for item in items %}
+      <li class="member{% if not item.read_at %} member--unread{% endif %}">
+        <a href="{{ item.url }}">{{ item.text }}</a>
+        <time class="comments__note" datetime="{{ item.created_at }}">{{ item.created_at | time_ago }}</time>
+      </li>
+    {% else %}
+      <li class="member">Henüz bildirimin yok.</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

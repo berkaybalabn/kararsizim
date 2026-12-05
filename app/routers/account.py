@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from supabase import Client
 
-from app import ratelimit, security
+from app import notify, ratelimit, security
 from app.avatars import BUCKET, PRESET_COUNT
 from app.dependencies import get_current_user, get_db
 from app.images import MAX_UPLOAD_BYTES, ImageError, to_jpeg
@@ -196,6 +196,8 @@ def admin_update_user(
     if action == "ban" and rows[0].get("is_admin"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Admin hesabı engellenemez.")
     db.table("users").update(_ACTIONS[action]).eq("id", str(user_id)).execute()
+    if action == "columnist_on":
+        notify.became_columnist(db, str(user_id))
     if action == "avatar_reset":
         _remove_photo(db, rows[0].get("avatar"))
     return redirect("/admin")

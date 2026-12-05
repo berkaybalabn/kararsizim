@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from pydantic import ValidationError
 from supabase import Client
 
+from app import notify
 from app.config import get_settings
 from app.dependencies import get_current_user, get_db
 from app.images import MAX_UPLOAD_BYTES, ImageError, to_jpeg
@@ -115,6 +116,7 @@ def create_article(
         if path:  # Kayıt oluşmadıysa yüklenen görsel sahipsiz kalmasın.
             db.storage.from_(BUCKET).remove([path])
         raise
+    notify.article_published(db, created["id"], data.title, user.id, user.username)
     return redirect(f"/yazilar/{created['id']}")
 
 
